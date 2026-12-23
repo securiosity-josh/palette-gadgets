@@ -179,6 +179,7 @@ For that, set `neo_version` to it and leave `jei_version` empty, because JEI nee
 Jars are named `palettegadgets-<Minecraft version>-<mod version>.jar`. The mod version, `mod_version`, only describes the
 mod: the last number goes up for fixes and the middle one for new features. The same features keep the same mod version on
 every Minecraft version. Release tags look like `v1.21.1-0.1.0`.
+Pushing one makes GitHub build the mod and publish a release with the jar attached.
 
 ### Code layout
 
