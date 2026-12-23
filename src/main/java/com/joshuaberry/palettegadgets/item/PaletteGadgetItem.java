@@ -1,7 +1,10 @@
 package com.joshuaberry.palettegadgets.item;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.SplittableRandom;
 import java.util.function.Function;
 
 import com.joshuaberry.palettegadgets.Config;
@@ -19,6 +22,7 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +40,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -140,8 +145,7 @@ public abstract class PaletteGadgetItem extends Item {
         if (player == null) {
             return InteractionResult.FAIL; // e.g. used by a machine; there is no hotbar to read
         }
-        // The client stops here: it only swings the arm. The server picks the blocks, because the two sides would
-        // roll different random numbers and the client would briefly show the wrong blocks.
+        // The client stops here: it only swings the arm. The server changes the blocks and tells the client.
         if (!(context.getLevel() instanceof ServerLevel level)) {
             return InteractionResult.SUCCESS;
         }
@@ -193,7 +197,7 @@ public abstract class PaletteGadgetItem extends Item {
             return false;
         }
 
-        BlockPlan plan = plan(level, player, tool, targets, level.getRandom());
+        BlockPlan plan = plan(player, hand, tool, hit, targets);
         Optional<Component> shortage = findShortage(player, tool, targets, plan);
         if (shortage.isPresent()) {
             player.displayClientMessage(shortage.get(), true);
@@ -202,9 +206,43 @@ public abstract class PaletteGadgetItem extends Item {
         return GadgetRun.start(level, player, hand, this, hit, targets, plan);
     }
 
-    /** Chooses the blocks before starting, if this tool has to know them. */
-    BlockPlan plan(Level level, Player player, ItemStack tool, List<BlockPos> targets, RandomSource random) {
-        return mustFinish() ? BlockPlan.make(player, tool, targets, random) : BlockPlan.NONE;
+    /**
+     * Chooses the blocks before starting. Gives the same answer on the client and the server, which is what lets the client
+     * show them beforehand.
+     */
+    BlockPlan plan(Player player, InteractionHand hand, ItemStack tool, BlockHitResult hit, List<BlockPos> targets) {
+        if (mustFinish()) {
+            return BlockPlan.forAll(player, tool, targets);
+        }
+        GadgetAction action = action(tool);
+        return BlockPlan.untilOut(player, tool, targets, (pos, block) ->
+                action.stateAfter(player.level(), player, hand, stackOf(block), hit, pos).isPresent());
+    }
+
+    /** What a click would leave at each of these targets. Positions that wouldn't change are left out. */
+    public Map<BlockPos, BlockState> previewBlocks(Player player, InteractionHand hand, ItemStack tool, List<BlockPos> targets) {
+        BlockHitResult hit = adjustHit(player.level(), player, hand, tool, aim(player, tool));
+        return previewBlocks(player, hand, tool, plan(player, hand, tool, hit, targets));
+    }
+
+    /** The same, for a plan that has already been made. */
+    public Map<BlockPos, BlockState> previewBlocks(Player player, InteractionHand hand, ItemStack tool, BlockPlan plan) {
+        BlockHitResult hit = adjustHit(player.level(), player, hand, tool, aim(player, tool));
+        GadgetAction action = action(tool);
+        Map<ResourceLocation, ItemStack> stacks = new HashMap<>();
+        Map<BlockPos, BlockState> states = new HashMap<>();
+        plan.blocks().forEach((pos, block) -> action.stateAfter(player.level(), player, hand,
+                stacks.computeIfAbsent(block, PaletteGadgetItem::stackOf), hit, pos).ifPresent(state -> states.put(pos, state)));
+        return states;
+    }
+
+    private static ItemStack stackOf(ResourceLocation block) {
+        return new ItemStack(BuiltInRegistries.ITEM.get(block)); // air if its mod was removed
+    }
+
+    /** Makes the next random mix a different one. */
+    static void reroll(ItemStack tool, RandomSource random) {
+        tool.set(ModDataComponents.NEXT_ROLL, random.nextInt());
     }
 
     /** Saves the hotbar's current mix under a name, replacing any palette that has it. Works on every tool. Server only. */
@@ -265,8 +303,8 @@ public abstract class PaletteGadgetItem extends Item {
         return true;
     }
 
-    /** Picks the block to use at a position, or returns empty if the tool can't continue. */
-    static Optional<ItemStack> pickBlock(Level level, Player player, ItemStack tool, BlockPos pos) {
+    /** Picks the block to use at a position that has no planned one, or returns empty if the tool can't continue. */
+    static Optional<ItemStack> pickBlock(Player player, ItemStack tool, BlockPos pos) {
         if (!GadgetSettings.of(tool).random()) {
             return Optional.ofNullable(tool.get(ModDataComponents.SELECTED_BLOCK))
                     .flatMap(block -> SelectedBlock.find(player, block));
@@ -274,23 +312,35 @@ public abstract class PaletteGadgetItem extends Item {
         Inventory inventory = player.getInventory();
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
         if (locked == null) {
-            return pickRandom(HotbarPalette.read(inventory), stack -> LockedPalette.idOf(stack).toString(), level.getRandom(), tool, pos);
+            return pickRandom(HotbarPalette.read(inventory), stack -> LockedPalette.idOf(stack).toString(), tool, pos);
         }
-        // Covers blocks that ran out earlier and have been picked up since.
-        HotbarRefill.fetchMissing(inventory, locked);
-        // Stop as soon as any block is missing, even if this pick wouldn't have needed it. Carrying on with the others
-        // would slowly skew the pattern.
-        if (locked.firstMissing(inventory).isPresent()) {
-            return Optional.empty();
-        }
-        return pickRandom(locked.entries(), ResourceLocation::toString, level.getRandom(), tool, pos)
-                .flatMap(block -> LockedPalette.findInHotbar(inventory, block));
+        return pickRandom(locked.entries(), ResourceLocation::toString, tool, pos).flatMap(block -> findInHotbar(player, tool, block));
     }
 
-    static <T> Optional<T> pickRandom(List<WeightedEntry<T>> entries, Function<T, String> nameOf, RandomSource random, ItemStack tool, BlockPos pos) {
+    /** Finds a planned block in the hotbar. Refills the hotbar first if the pattern is locked. */
+    static Optional<ItemStack> findInHotbar(Player player, ItemStack tool, ResourceLocation block) {
+        Inventory inventory = player.getInventory();
+        LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
+        if (locked != null) {
+            // Covers blocks that ran out earlier and have been picked up since.
+            HotbarRefill.fetchMissing(inventory, locked);
+            // Stop as soon as any block is missing, even if this pick wouldn't have needed it. Carrying on with the others
+            // would slowly skew the pattern.
+            if (locked.firstMissing(inventory).isPresent()) {
+                return Optional.empty();
+            }
+        }
+        return LockedPalette.findInHotbar(inventory, block);
+    }
+
+    /** Always the same for the same tool and position, until the tool is rerolled. */
+    static <T> Optional<T> pickRandom(List<WeightedEntry<T>> entries, Function<T, String> nameOf, ItemStack tool, BlockPos pos) {
         Clumping clumping = GadgetSettings.of(tool).clumping();
+        // SplittableRandom scrambles its seed well, so neighbouring positions get unrelated numbers. The big number, an arbitrary
+        // odd one, keeps two rolls from giving the same pattern moved over by a few blocks.
+        long seed = pos.asLong() + tool.getOrDefault(ModDataComponents.NEXT_ROLL, 0) * 0xC2B2AE3D27D4EB4FL;
         return clumping == Clumping.OFF
-                ? WeightedPicker.pick(entries, random::nextInt)
+                ? WeightedPicker.pick(entries, new SplittableRandom(seed)::nextInt)
                 : ClumpedPicker.pick(entries, nameOf, pos, clumping.scale());
     }
 

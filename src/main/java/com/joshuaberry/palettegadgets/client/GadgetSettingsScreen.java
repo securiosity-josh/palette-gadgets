@@ -119,11 +119,14 @@ public class GadgetSettingsScreen extends Screen {
 
         // Right: which positions to change.
         int right = centerX + COLUMN_DISTANCE;
-        top = centerY - 3 * BUTTON_SPACING / 2 - IconButton.SIZE / 2;
+        top = centerY - 2 * BUTTON_SPACING - IconButton.SIZE / 2;
         fuzzy = addRenderableWidget(toggle(right, top, "fuzzy", settings.fuzzy(), GadgetSettings::withFuzzy));
         connected = addRenderableWidget(toggle(right, top + BUTTON_SPACING, "connected", settings.connected(), GadgetSettings::withConnected));
         addRenderableWidget(toggle(right, top + 2 * BUTTON_SPACING, "fluids", settings.fluids(), GadgetSettings::withFluids));
-        IconButton undo = addRenderableWidget(new IconButton(right, top + 3 * BUTTON_SPACING, true,
+        // Not one of the gadget's settings, but this player's own, so the server doesn't need to know.
+        addRenderableWidget(new OptionButton<>(right, top + 3 * BUTTON_SPACING, true, Component.translatable("screen.palettegadgets.preview"),
+                List.of(false, true), ClientConfig.preview(), on -> look("preview", "", on), ClientConfig::setPreview));
+        IconButton undo = addRenderableWidget(new IconButton(right, top + 4 * BUTTON_SPACING, true,
                 Component.translatable("screen.palettegadgets.undo"), "undo", () -> {
                     PacketDistributor.sendToServer(new UndoPayload());
                     onClose(); // so the player can see the result
@@ -233,14 +236,15 @@ public class GadgetSettingsScreen extends Screen {
     /** An on/off button. Its name decides the icon and texts. */
     private OptionButton<Boolean> toggle(int x, int y, String name, boolean value, BiFunction<GadgetSettings, Boolean, GadgetSettings> with) {
         String key = "screen.palettegadgets." + name;
-        Function<Boolean, OptionButton.Look> look = on -> {
-            // Fuzzy and connected mean something slightly different on some tools.
-            String variant = (rings || gradients) && name.equals("connected") ? ".ring" : "";
-            return new OptionButton.Look(name, on ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF,
-                    Component.translatable(key + variant + (on ? ".on" : ".off")));
-        };
-        return new OptionButton<>(x, y, x > centerX, Component.translatable(key), List.of(false, true), value, look,
-                on -> change(with.apply(settings, on)));
+        // Connected means something slightly different on some tools.
+        String variant = (rings || gradients) && name.equals("connected") ? ".ring" : "";
+        return new OptionButton<>(x, y, x > centerX, Component.translatable(key), List.of(false, true), value,
+                on -> look(name, variant, on), on -> change(with.apply(settings, on)));
+    }
+
+    private static OptionButton.Look look(String name, String variant, boolean on) {
+        return new OptionButton.Look(name, on ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF,
+                Component.translatable("screen.palettegadgets." + name + variant + (on ? ".on" : ".off")));
     }
 
     private void change(GadgetSettings changed) {

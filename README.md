@@ -46,6 +46,7 @@ the wheel shows your mix of blocks, on the Ring Gadget the ring from above, and 
 | Random | On: mixes the blocks in your hotbar. Off: uses only the block you picked. Picking a block turns it off |
 | Clumping | Off: every block is picked separately. Low, medium, high: gathers the mix into bigger and bigger patches, in the same proportions. **Sneak + scroll** changes it too. Only used while Random is on |
 | Fluids | On: aims at the surface of water and lava, so you can build on or swap it. Off: aims through it |
+| Preview | On: shows see-through blocks where they will go. Off: only outlines. Your own choice, the same for every gadget |
 | Pattern | Follows hotbar: the odds shift as stacks run down. Locked: keeps the current mix for the whole build. Only used while Random is on |
 
 While the pattern is locked, empty hotbar slots are refilled from the rest of your inventory. If you run out of a block
@@ -121,6 +122,15 @@ only starts if you have everything. Blocks that are already right are skipped.
 
 A palette remembers the blocks in your hotbar and their amounts. Saving with a name that is taken replaces that palette, and **X** deletes the one whose
 name is in the box. A gadget holds up to 16. They are stored on the gadget, so another gadget doesn't have them.
+
+### Preview
+
+Hold a gadget to see the blocks before you click. It shows the exact mix you will get, facing the right way, and stops where
+your blocks or power run out. Every click after that gives a new mix. After an exchange the preview stays away for two
+seconds, or until you look at another block, so you can see the result.
+
+Fences, walls and panes only connect to blocks that are already there. How solid the preview looks is `previewOpacity` in
+`config/palettegadgets-client.toml`.
 
 ### Undo
 
@@ -206,8 +216,8 @@ Pushing one makes GitHub build the mod and publish a release with the jar attach
    every gadget in `PaletteGadgetItem`, so another gadget only needs buttons for it.
 6. **Polar array.** Copy a region and repeat it N times around a centre. Quarter turns are exact; other angles need
    rounding to the grid, with checks for gaps and overlaps. Blocks that face a direction must be rotated too.
-7. **Ghost-block preview and undo for all gadgets.** Outlines and undo are done. Showing the actual blocks needs the
-   server and client to agree on the random picks. With clumping they already do; without it, a shared seed could work.
+7. **Ghost-block preview and undo for all gadgets.** Done. The client and server both make the same `BlockPlan`, using the
+   tool's `NEXT_ROLL` for the random picks, so the preview shows exactly what a click does. `GhostBlocks` draws it.
 
 New gadgets that extend `PaletteGadgetItem` get undo automatically.
 

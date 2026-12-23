@@ -13,7 +13,6 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -140,11 +139,12 @@ public abstract class AnchoredGadgetItem extends PaletteGadgetItem {
      * What a click would do right now, for showing on screen.
      *
      * @param blocks  how many blocks would be placed or swapped
-     * @param needs   how many of each block that takes, if that is certain
+     * @param needs   how many of each block that takes
+     * @param plan    which block goes where
      * @param problem why it wouldn't work, if so
      * @param only    the only type of block that would be swapped, if Fuzzy is off
      */
-    public record Forecast(int blocks, List<BlockPlan.Need> needs, Optional<Component> problem, Optional<Component> only) {}
+    public record Forecast(int blocks, List<BlockPlan.Need> needs, BlockPlan plan, Optional<Component> problem, Optional<Component> only) {}
 
     /** Goes through the whole shape, so don't call this every frame. */
     public Forecast forecast(Player player, InteractionHand hand, ItemStack tool) {
@@ -152,16 +152,16 @@ public abstract class AnchoredGadgetItem extends PaletteGadgetItem {
         BlockHitResult aimed = aim(player, tool);
         Optional<Component> problem = findProblem(level, player, tool, aimed);
         if (problem.isPresent()) {
-            return new Forecast(0, List.of(), problem, Optional.empty());
+            return new Forecast(0, List.of(), BlockPlan.NONE, problem, Optional.empty());
         }
         Optional<Component> only = action(tool) == GadgetAction.EXCHANGE && !GadgetSettings.of(tool).fuzzy()
                 ? Optional.of(level.getBlockState(aimed.getBlockPos()).getBlock().getName()) : Optional.empty();
-        List<BlockPos> targets = findTargets(level, player, hand, tool, adjustHit(level, player, hand, tool, aimed));
+        BlockHitResult hit = adjustHit(level, player, hand, tool, aimed);
+        List<BlockPos> targets = findTargets(level, player, hand, tool, hit);
         if (targets.size() > maxBlocks()) { // refused whatever the blocks are, so save the work of choosing them
-            return new Forecast(targets.size(), List.of(), findShortage(player, tool, targets, BlockPlan.NONE), only);
+            return new Forecast(targets.size(), List.of(), BlockPlan.NONE, findShortage(player, tool, targets, BlockPlan.NONE), only);
         }
-        // A fixed seed, or the answer could flicker when there are only just enough blocks.
-        BlockPlan plan = plan(level, player, tool, targets, RandomSource.create(0));
-        return new Forecast(targets.size(), plan.exact() ? plan.needs(player) : List.of(), findShortage(player, tool, targets, plan), only);
+        BlockPlan plan = plan(player, hand, tool, hit, targets);
+        return new Forecast(targets.size(), plan.needs(player), plan, findShortage(player, tool, targets, plan), only);
     }
 }

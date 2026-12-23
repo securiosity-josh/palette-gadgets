@@ -8,12 +8,14 @@ import com.joshuaberry.palettegadgets.undo.Change;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Places single blocks on behalf of a player. Server only: the client is told about the changes by the server. */
 public final class BlockPlacer {
@@ -31,6 +33,21 @@ public final class BlockPlacer {
         return new BlockHitResult(
                 hit.getLocation().add(target.getX() - from.getX(), target.getY() - from.getY(), target.getZ() - from.getZ()),
                 hit.getDirection(), target, false);
+    }
+
+    /** How a block from the stack would look here, or empty if it can't be placed. Works on both sides and changes nothing. */
+    public static Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack stack,
+            BlockHitResult hit, BlockPos target) {
+        if (!(stack.getItem() instanceof BlockItem item) || !canPlaceAt(level, player, target)) {
+            return Optional.empty();
+        }
+        BlockPlaceContext context = new BlockPlaceContext(level, player, hand, stack, shiftHit(hit, target));
+        if (!context.replacingClickedOnBlock()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(item.updatePlacementContext(context))
+                .map(item.getBlock()::getStateForPlacement)
+                .filter(state -> state.canSurvive(level, target) && level.isUnobstructed(state, target, CollisionContext.of(player)));
     }
 
     /**

@@ -82,6 +82,17 @@ public final class BlockExchanger {
                 && !(state.hasProperty(BlockStateProperties.EXTENDED) && state.getValue(BlockStateProperties.EXTENDED));
     }
 
+    /** What the block here would become, or empty if it can't be swapped. Works on both sides and changes nothing. */
+    public static Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack stack,
+            BlockHitResult clicked, BlockPos pos) {
+        BlockState oldState = level.getBlockState(pos);
+        if (!(stack.getItem() instanceof BlockItem blockItem) || oldState.is(blockItem.getBlock())
+                || !canExchangeAt(level, player, pos, true)) { // the tool has already checked its fluids setting
+            return Optional.empty();
+        }
+        return Optional.ofNullable(stateFor(level, player, hand, stack, blockItem.getBlock(), clicked, pos, oldState));
+    }
+
     /**
      * Swaps one block. Outside creative mode this uses up one item and gives the player what mining the old block
      * with an unenchanted pickaxe would.
@@ -91,15 +102,12 @@ public final class BlockExchanger {
      */
     public static Optional<Change> exchange(ServerLevel level, Player player, InteractionHand hand, ItemStack stack,
             BlockHitResult clicked, BlockPos pos) {
+        Optional<BlockState> after = stateAfter(level, player, hand, stack, clicked, pos);
+        if (after.isEmpty()) {
+            return Optional.empty();
+        }
         BlockState oldState = level.getBlockState(pos);
-        if (!(stack.getItem() instanceof BlockItem blockItem) || oldState.is(blockItem.getBlock())
-                || !canExchangeAt(level, player, pos, true)) { // the tool has already checked its fluids setting
-            return Optional.empty();
-        }
-        BlockState newState = stateFor(level, player, hand, stack, blockItem.getBlock(), clicked, pos, oldState);
-        if (newState == null) {
-            return Optional.empty();
-        }
+        BlockState newState = after.get();
 
         // Claim mods listen for breaking and placing separately, so ask about both. This is the breaking half.
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, oldState, player)).isCanceled()) {
@@ -141,7 +149,7 @@ public final class BlockExchanger {
     }
 
     /** Returns how the new block should be placed, or null if it can't go here. */
-    private static BlockState stateFor(ServerLevel level, Player player, InteractionHand hand, ItemStack stack,
+    private static BlockState stateFor(Level level, Player player, InteractionHand hand, ItemStack stack,
             Block block, BlockHitResult clicked, BlockPos pos, BlockState oldState) {
         BlockHitResult hit = BlockPlacer.shiftHit(clicked, pos);
         BlockState state = block.getStateForPlacement(new ReplacingContext(level, player, hand, stack, hit));
@@ -214,7 +222,7 @@ public final class BlockExchanger {
 
     /** Tells blocks they are being placed at the clicked position itself, although it is not empty. */
     private static final class ReplacingContext extends BlockPlaceContext {
-        ReplacingContext(ServerLevel level, Player player, InteractionHand hand, ItemStack stack, BlockHitResult hit) {
+        ReplacingContext(Level level, Player player, InteractionHand hand, ItemStack stack, BlockHitResult hit) {
             super(level, player, hand, stack, hit);
             this.replaceClicked = true;
         }

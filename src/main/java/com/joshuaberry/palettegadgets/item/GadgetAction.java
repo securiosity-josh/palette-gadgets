@@ -16,7 +16,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** What a tool does at each position. The Texturiser Gadget only exchanges, the others can do both. */
@@ -41,6 +43,11 @@ public enum GadgetAction {
         @Override
         Optional<Change> apply(ServerLevel level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target) {
             return BlockPlacer.place(level, player, hand, block, hit, target);
+        }
+
+        @Override
+        Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target) {
+            return BlockPlacer.stateAfter(level, player, hand, block, hit, target);
         }
 
         @Override
@@ -76,6 +83,11 @@ public enum GadgetAction {
         }
 
         @Override
+        Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target) {
+            return BlockExchanger.stateAfter(level, player, hand, block, hit, target);
+        }
+
+        @Override
         void onChanged(ServerLevel level, Player player, Item tool, List<Change> changes) {
             SwapEffectPayload.send(level, false, changes.stream()
                     .map(change -> new SwapEffectPayload.Swap(change.pos(), change.side(), change.before())).toList());
@@ -94,6 +106,9 @@ public enum GadgetAction {
 
     /** Uses one block on one target. Returns what changed, or empty if it didn't work. */
     abstract Optional<Change> apply(ServerLevel level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target);
+
+    /** What {@link #apply} would put there, without doing it, or empty if it wouldn't work. Also works on the client. */
+    abstract Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target);
 
     /** Called after each step of a click that changed something. */
     abstract void onChanged(ServerLevel level, Player player, Item tool, List<Change> changes);

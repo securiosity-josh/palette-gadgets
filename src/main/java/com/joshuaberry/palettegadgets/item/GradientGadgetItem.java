@@ -21,7 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -154,9 +154,9 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
 
     /** Always chosen beforehand, in creative mode too, because the blocks don't come from the hotbar's mix. */
     @Override
-    BlockPlan plan(Level level, Player player, ItemStack tool, List<BlockPos> targets, RandomSource random) {
+    BlockPlan plan(Player player, InteractionHand hand, ItemStack tool, BlockHitResult hit, List<BlockPos> targets) {
         Map<BlockPos, ResourceLocation> blocks = new HashMap<>();
-        fill(level, tool).ifPresent(fill -> targets.forEach(pos -> fill.at(pos).ifPresent(block -> blocks.put(pos, block))));
+        fill(player.level(), tool).ifPresent(fill -> targets.forEach(pos -> fill.at(pos).ifPresent(block -> blocks.put(pos, block))));
         return new BlockPlan(blocks, true);
     }
 

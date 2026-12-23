@@ -42,6 +42,10 @@ final class TargetOutline {
         }
     }
 
+    static List<BlockPos> targets() {
+        return targets;
+    }
+
     static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || targets.isEmpty()) {
             return;

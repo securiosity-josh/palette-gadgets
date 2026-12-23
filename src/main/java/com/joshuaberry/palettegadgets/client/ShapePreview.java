@@ -102,6 +102,11 @@ final class ShapePreview {
         }
     }
 
+    /** What a click would do, or null when no such tool is held. The same object until it is worked out again. */
+    static AnchoredGadgetItem.Forecast forecast() {
+        return forecast;
+    }
+
     private static void tickRing(LocalPlayer player, ItemStack held) {
         center = RingGadgetItem.center(player.level(), held);
         settings = GadgetSettings.of(held).ring();

@@ -85,7 +85,10 @@ public final class GadgetRun {
 
     /** Leaves the rest of the player's current click undone. */
     public static void stop(Player player) {
-        ACTIVE.remove(player.getUUID());
+        GadgetRun run = ACTIVE.remove(player.getUUID());
+        if (run != null) {
+            run.reroll();
+        }
     }
 
     /** Does the rest of the player's current click immediately. */
@@ -105,6 +108,21 @@ public final class GadgetRun {
 
     /** Works on the next few positions. Returns true when finished or unable to go on. */
     private boolean step() {
+        boolean finished = changeNext();
+        if (finished) {
+            reroll(); // only now, so that the preview keeps showing the right blocks for the part that is still to come
+        }
+        return finished;
+    }
+
+    private void reroll() {
+        ItemStack tool = player.getItemInHand(hand);
+        if (tool.is(item)) {
+            PaletteGadgetItem.reroll(tool, level.getRandom());
+        }
+    }
+
+    private boolean changeNext() {
         ItemStack tool = player.getItemInHand(hand);
         if (player.isRemoved() || !player.isAlive() || player.level() != level || !tool.is(item)) {
             return true; // left, died, changed dimension or put the tool away
@@ -144,12 +162,18 @@ public final class GadgetRun {
             return false;
         }
         ResourceLocation planned = plan.blocks().get(pos);
-        // Pick again for each block, because the previous one may have used up a stack.
-        Optional<ItemStack> picked = planned == null
-                ? PaletteGadgetItem.pickBlock(level, player, tool, pos)
-                : SelectedBlock.find(player, planned);
+        // Look for the block again each time, because the previous one may have used up a stack.
+        Optional<ItemStack> picked;
+        if (planned != null && plan.anywhere()) {
+            picked = SelectedBlock.find(player, planned);
+        } else {
+            // Nothing is planned if the blocks should have run out by now, and a planned one can be gone if the player has moved it.
+            // Go on with whatever is left.
+            picked = Optional.ofNullable(planned).flatMap(block -> PaletteGadgetItem.findInHotbar(player, tool, block))
+                    .or(() -> PaletteGadgetItem.pickBlock(player, tool, pos));
+        }
         if (picked.isEmpty()) {
-            if (planned == null) {
+            if (planned == null || !plan.anywhere()) {
                 PaletteGadgetItem.explainNoBlock(player, tool);
             } else { // there were enough at the start, but the player has used or dropped some since
                 player.displayClientMessage(Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(planned)), true);

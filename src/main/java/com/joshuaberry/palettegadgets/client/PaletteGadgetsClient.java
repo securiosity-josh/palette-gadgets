@@ -21,7 +21,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -43,7 +45,8 @@ public final class PaletteGadgetsClient {
     static final KeyMapping OPEN_SETTINGS = altKey(PaletteGadgetItem.SETTINGS_KEY_NAME, GLFW.GLFW_KEY_V);
     private static final KeyMapping UNDO = altKey(PaletteGadgetItem.UNDO_KEY_NAME, GLFW.GLFW_KEY_Z);
 
-    public PaletteGadgetsClient(IEventBus modEventBus) {
+    public PaletteGadgetsClient(IEventBus modEventBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modEventBus.addListener((RegisterKeyMappingsEvent event) -> {
             event.register(OPEN_SETTINGS);
             event.register(UNDO);
@@ -53,6 +56,7 @@ public final class PaletteGadgetsClient {
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::onScroll);
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::beforeClientTick);
+        NeoForge.EVENT_BUS.addListener(GhostBlocks::render); // before the outlines, so those are drawn on top
         NeoForge.EVENT_BUS.addListener(TargetOutline::render);
         NeoForge.EVENT_BUS.addListener(ShapePreview::render);
         NeoForge.EVENT_BUS.addListener(ShapePreview::renderText);
@@ -110,6 +114,7 @@ public final class PaletteGadgetsClient {
         Minecraft minecraft = Minecraft.getInstance();
         TargetOutline.tick(minecraft.player);
         ShapePreview.tick(minecraft.player);
+        GhostBlocks.tick(minecraft.player);
         SwapAnimation.tick();
         while (UNDO.consumeClick()) {
             if (minecraft.player != null && minecraft.screen == null && !GadgetSettingsPayload.heldTool(minecraft.player).isEmpty()) {

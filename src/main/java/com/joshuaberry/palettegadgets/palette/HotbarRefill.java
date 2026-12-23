@@ -43,6 +43,21 @@ public final class HotbarRefill {
         }
     }
 
+    /** Whether every block of the palette would be in the hotbar after {@link #fetchMissing}. Changes nothing. */
+    public static boolean canFetchMissing(Inventory inventory, LockedPalette palette) {
+        int freeSlots = 0;
+        for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
+            freeSlots += inventory.getItem(slot).isEmpty() ? 1 : 0;
+        }
+        for (WeightedEntry<ResourceLocation> entry : palette.entries()) {
+            if (LockedPalette.findInHotbar(inventory, entry.value()).isEmpty()
+                    && (--freeSlots < 0 || !isInMainInventory(inventory, entry.value()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Whether the main inventory, not counting the hotbar, holds this block. */
     public static boolean isInMainInventory(Inventory inventory, ResourceLocation block) {
         return BuiltInRegistries.ITEM.getOptional(block).map(item -> findInMain(inventory, item) >= 0).orElse(false);

@@ -87,6 +87,13 @@ public final class ModDataComponents {
                     .persistent(ExtraCodecs.NON_NEGATIVE_INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /**
+     * Decides how the next click's random mix turns out, together with each position. The client needs it to show the same
+     * blocks beforehand. Not saved with the item, because it changes after every click anyway.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> NEXT_ROLL =
+            COMPONENTS.registerComponentType("next_roll", builder -> builder.networkSynchronized(ByteBufCodecs.INT));
+
     /** Only present while the tool's pattern is locked. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<LockedPalette>> LOCKED_PALETTE =
             COMPONENTS.registerComponentType("locked_palette", builder -> builder
