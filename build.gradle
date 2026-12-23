@@ -47,7 +47,9 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    // Puts the Minecraft version in the file name, as in palettegadgets-1.21.1-0.1.0.jar, so that jars for different
+    // Minecraft versions can be told apart. The version players see in game is just mod_version.
+    archivesName = "${mod_id}-${minecraft_version}"
 }
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.

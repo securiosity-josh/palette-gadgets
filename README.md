@@ -176,6 +176,10 @@ Versions are set in `gradle.properties`. `neo_version` is what the mod is built 
 oldest version players can use. Before raising `neo_version`, check that the tests still pass on `neo_version_min`.
 For that, set `neo_version` to it and leave `jei_version` empty, because JEI needs a newer NeoForge.
 
+Jars are named `palettegadgets-<Minecraft version>-<mod version>.jar`. The mod version, `mod_version`, only describes the
+mod: the last number goes up for fixes and the middle one for new features. The same features keep the same mod version on
+every Minecraft version. Release tags look like `v1.21.1-0.1.0`.
+
 ### Code layout
 
 | Package | Purpose |
