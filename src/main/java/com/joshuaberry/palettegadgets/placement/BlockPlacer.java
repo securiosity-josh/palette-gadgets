@@ -58,12 +58,21 @@ public final class BlockPlacer {
         }
 
         BlockState before = level.getBlockState(target);
-        ItemStack spent = player.hasInfiniteMaterials() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        int held = stack.getCount();
+        ItemStack one = stack.copyWithCount(1);
         // NeoForge: call useOn on the ItemStack, not on its Item. The ItemStack version fires the events that claim
         // and protection mods listen to. If one cancels, NeoForge undoes the block and refunds this stack.
         if (!stack.useOn(new UseOnContext(level, player, hand, stack, shifted)).consumesAction()) {
             return Optional.empty();
         }
-        return Optional.of(new Change(target, hit.getDirection(), before, level.getBlockState(target), spent, List.of()));
+        // Some items report success without placing anything: berries when they get eaten instead, or Create's display links,
+        // which first want to be linked to something. And a few place a block without being used up. So go by what really
+        // happened, or undo would give back an item that was never spent.
+        BlockState after = level.getBlockState(target);
+        if (after.equals(before)) {
+            return Optional.empty();
+        }
+        ItemStack spent = !player.hasInfiniteMaterials() && stack.getCount() < held ? one : ItemStack.EMPTY;
+        return Optional.of(new Change(target, hit.getDirection(), before, after, spent, List.of()));
     }
 }

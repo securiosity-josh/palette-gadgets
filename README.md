@@ -141,6 +141,11 @@ In survival you get normal mining drops, so stone gives cobblestone and glass gi
 inventory, not your hotbar, so they don't become part of your palette. If it is full, they drop on the ground. Stairs,
 logs and slabs keep their direction when swapped for the same kind of block.
 
+### Other mods
+
+Blocks from decoration mods work like any others. Tested with Chipped, Chisel, Rechiseled, XTones, Connected Glass and Macaw's
+mods, and with most of the All the Mods 10 pack. Blocks that store data can't be swapped, which includes FramedBlocks.
+
 ## Coal Generator
 
 Burns coal, charcoal and coal blocks to make 80 FE per tick, so one coal gives 128,000 FE. Put a gadget in the right-hand

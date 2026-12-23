@@ -13,6 +13,7 @@ import com.joshuaberry.palettegadgets.item.PaletteGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingSettings;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
+import com.joshuaberry.palettegadgets.placement.BlockPlacer;
 import com.joshuaberry.palettegadgets.registry.ModCreativeTabs;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import com.joshuaberry.palettegadgets.registry.ModItems;
@@ -290,6 +291,22 @@ public final class SharedGameTests {
         player.getMainHandItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         GadgetRun.finish(player);
         assertCount(helper, "blocks placed from too far away", 0, countBlocks(helper, Blocks.STONE));
+        helper.succeed();
+    }
+
+    /** Berries can't be planted on glass, so a hungry player starts eating them. The game reports that as a success too. */
+    @GameTest(template = "empty")
+    public static void eatingDoesNotCountAsPlacing(GameTestHelper helper) {
+        floor(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getFoodData().setFoodLevel(10);
+        ItemStack berries = new ItemStack(Items.SWEET_BERRIES, 5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, berries);
+        BlockPos target = helper.absolutePos(CENTER.above());
+        BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(target), Direction.UP, target, false);
+        helper.assertTrue(BlockPlacer.place(helper.getLevel(), player, InteractionHand.MAIN_HAND, berries, hit, target).isEmpty(),
+                "Counted as placed");
+        assertCount(helper, "berries left", 5, berries.getCount());
         helper.succeed();
     }
 
