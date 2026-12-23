@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in Palette Gadgets isn't working as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you expected to happen too. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: item
+    attributes:
+      label: What were you using?
+      multiple: true
+      options:
+        - Texturiser Gadget
+        - Ring Gadget
+        - Gradient Gadget
+        - Coal Generator
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: blocks-and-settings
+    attributes:
+      label: Settings and blocks
+      description: Which settings were on, which blocks were involved, and which mods are the blocks from?
+  - type: input
+    id: mod-version
+    attributes:
+      label: Palette Gadgets version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: neoforge-version
+    attributes:
+      label: NeoForge version
+      placeholder: 21.1.268
+    validations:
+      required: true
+  - type: input
+    id: modpack
+    attributes:
+      label: Modpack and its version, if any
+  - type: dropdown
+    id: world
+    attributes:
+      label: Single player or server?
+      options:
+        - Single player
+        - Server
+    validations:
+      required: true
+  - type: input
+    id: log
+    attributes:
+      label: Link to your log
+      description: Upload `logs/latest.log`, or the newest file in `crash-reports` if the game crashed, to https://mclo.gs and paste the link here.
