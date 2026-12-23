@@ -1,0 +1,69 @@
+package com.joshuaberry.builderstools.placement;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.joshuaberry.builderstools.undo.Change;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+
+/** Places single blocks on behalf of a player. Server only: the client is told about the changes by the server. */
+public final class BlockPlacer {
+    private BlockPlacer() {}
+
+    /** Whether the player may build here and the position holds air or something replaceable, like grass or water. */
+    public static boolean canPlaceAt(Level level, Player player, BlockPos pos) {
+        // mayInteract covers spawn protection and the world border.
+        return level.isInWorldBounds(pos) && level.mayInteract(player, pos) && level.getBlockState(pos).canBeReplaced();
+    }
+
+    /** The same click, moved to another block. */
+    static BlockHitResult shiftHit(BlockHitResult hit, BlockPos target) {
+        BlockPos from = hit.getBlockPos();
+        return new BlockHitResult(
+                hit.getLocation().add(target.getX() - from.getX(), target.getY() - from.getY(), target.getZ() - from.getZ()),
+                hit.getDirection(), target, false);
+    }
+
+    /**
+     * Places one block from the stack at the target and, outside creative mode, uses up one item.
+     *
+     * @param hit    the click, with its position set to where a normal block would go
+     * @param target where to place this block
+     * @return what changed, or empty if nothing was placed. It can fail if, for example, an entity is in the way, the block needs
+     *         support (like a torch), or another mod protects the area.
+     */
+    public static Optional<Change> place(Level level, Player player, InteractionHand hand, ItemStack stack,
+            BlockHitResult hit, BlockPos target) {
+        if (!canPlaceAt(level, player, target)) {
+            return Optional.empty();
+        }
+
+        // Pretend the player clicked the same spot, shifted over to the target. Keeping the exact spot matters
+        // because slabs and stairs use it to choose between their top and bottom half.
+        BlockHitResult shifted = shiftHit(hit, target);
+
+        // Some blocks have their own rules (deep snow counts as solid). If this says no, vanilla would place the
+        // block next to the target instead of in it, so stop here.
+        if (!new BlockPlaceContext(level, player, hand, stack, shifted).replacingClickedOnBlock()) {
+            return Optional.empty();
+        }
+
+        BlockState before = level.getBlockState(target);
+        ItemStack spent = player.hasInfiniteMaterials() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        // NeoForge: call useOn on the ItemStack, not on its Item. The ItemStack version fires the events that claim
+        // and protection mods listen to. If one cancels, NeoForge undoes the block and refunds this stack.
+        if (!stack.useOn(new UseOnContext(level, player, hand, stack, shifted)).consumesAction()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Change(target, hit.getDirection(), before, level.getBlockState(target), spent, List.of()));
+    }
+}

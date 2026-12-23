@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LQL",
+    "QEQ",
+    "LQL"
+  ],
+  "key": {
+    "Q": {
+      "item": "minecraft:quartz_block"
+    },
+    "E": {
+      "tag": "c:gems/emerald"
+    },
+    "L": {
+      "tag": "c:gems/lapis"
+    }
+  },
+  "result": {
+    "id": "builderstools:ring_tool",
+    "count": 1
+  }
+}

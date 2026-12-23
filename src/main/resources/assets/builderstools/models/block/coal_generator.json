@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "builderstools:block/coal_generator_front",
+    "side": "builderstools:block/coal_generator_side",
+    "top": "builderstools:block/coal_generator_top"
+  }
+}
