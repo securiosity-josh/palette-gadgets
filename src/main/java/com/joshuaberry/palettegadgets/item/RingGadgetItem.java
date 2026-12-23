@@ -53,6 +53,11 @@ public class RingGadgetItem extends AnchoredGadgetItem {
     }
 
     @Override
+    protected Component tooFar(int distance) {
+        return Component.translatable("message.palettegadgets.ring.too_far", distance);
+    }
+
+    @Override
     public Optional<BoundingBox> bounds(Level level, ItemStack tool) {
         RingSettings ring = GadgetSettings.of(tool).ring();
         int radius = ring.shape().radius();

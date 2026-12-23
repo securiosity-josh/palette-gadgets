@@ -1,6 +1,7 @@
 package com.joshuaberry.palettegadgets.gametest;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import com.joshuaberry.palettegadgets.Config;
@@ -209,6 +210,23 @@ public final class GradientGadgetGameTests {
         tool.set(ModDataComponents.GRADIENT_POINTS, points);
         click(helper, player, CORNER_1);
         assertCount(helper, "stone when all is set", 0, count(helper, Blocks.STONE));
+        helper.succeed();
+    }
+
+    /** With the start and end nearby and the area far away, it has to say that it is about the area. */
+    @GameTest(template = "empty")
+    public static void saysWhenTheAreaIsFarAway(GameTestHelper helper) {
+        floor(helper);
+        Player player = withPalettes(helper);
+        sneakClick(helper, player, CORNER_1);
+        sneakClick(helper, player, CORNER_2);
+        ItemStack tool = player.getMainHandItem();
+        GradientPoints points = tool.get(ModDataComponents.GRADIENT_POINTS);
+        BlockPos away = points.corner1().orElseThrow().above(100);
+        tool.set(ModDataComponents.GRADIENT_POINTS, new GradientPoints(points.dimension(), Optional.of(away), Optional.of(away.east(3)),
+                points.corner1(), points.corner2(), Optional.empty()));
+        String problem = ((AnchoredGadgetItem) tool.getItem()).forecast(player, InteractionHand.MAIN_HAND, tool).problem().orElseThrow().toString();
+        helper.assertTrue(problem.contains("gradient.too_far"), "Got " + problem);
         helper.succeed();
     }
 

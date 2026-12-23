@@ -114,6 +114,12 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
                 : Optional.empty();
     }
 
+    /** The start and end can be right here while the area is still where the last build was, so say that it is about the area. */
+    @Override
+    protected Component tooFar(int distance) {
+        return Component.translatable("message.palettegadgets.gradient.too_far", distance, Component.keybind(SETTINGS_KEY_NAME));
+    }
+
     @Override
     public Optional<BoundingBox> bounds(Level level, ItemStack tool) {
         return points(level, tool).flatMap(GradientPoints::area);

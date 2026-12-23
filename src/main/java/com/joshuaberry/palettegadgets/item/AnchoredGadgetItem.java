@@ -13,6 +13,7 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -40,6 +41,9 @@ public abstract class AnchoredGadgetItem extends PaletteGadgetItem {
 
     /** The box around the shape, if it has been set in this dimension. */
     public abstract Optional<BoundingBox> bounds(Level level, ItemStack tool);
+
+    /** The message for when the shape is out of range. It may be out of sight too, so it should say how to move it. */
+    protected abstract Component tooFar(int distance);
 
     /** Every position of the shape, whatever is there now. Only called when there are {@link #bounds}. */
     protected abstract List<BlockPos> positions(Level level, ItemStack tool);
@@ -77,9 +81,9 @@ public abstract class AnchoredGadgetItem extends PaletteGadgetItem {
         }
         BoundingBox box = bounds(level, tool).orElseThrow();
         double range = Config.toolRange();
-        if (AABB.of(box).distanceToSqr(player.position()) > range * range
-                || !level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
-            return Optional.of(Component.translatable("message.palettegadgets.too_far"));
+        double distance = Math.sqrt(AABB.of(box).distanceToSqr(player.position()));
+        if (distance > range || !level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) {
+            return Optional.of(tooFar(Mth.ceil(distance)));
         }
         GadgetSettings settings = GadgetSettings.of(tool);
         if (action(tool) == GadgetAction.EXCHANGE && clicked.getType() == HitResult.Type.MISS && (!settings.fuzzy() || settings.connected())) {
