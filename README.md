@@ -2,6 +2,8 @@
 
 Powered building tools for Minecraft 1.21.1 on NeoForge. Works with NeoForge 21.1.228 or newer.
 
+<img src="docs/images/gradient_wall.jpg" alt="A castle wall with moss climbing up from the ground, made with the Gradient Tool">
+
 | Item | What it does | Recipe |
 | --- | --- | --- |
 | Texturiser | Swaps existing blocks for others | 4 quartz blocks, 3 emeralds, 2 lapis blocks |
@@ -24,7 +26,16 @@ Powered building tools for Minecraft 1.21.1 on NeoForge. Works with NeoForge 21.
   building (two for a 5x5). `buildTicksPerWidth` in the config file sets the building speed. Putting the tool away stops it.
 - **Alt + Z** undoes your last click with any of the tools. See below.
 
+<img src="docs/images/texturiser.jpg" alt="A plain stone wall next to the same wall mixed with andesite, cobblestone, gravel and moss">
+
+*Before and after one click with the Texturiser.*
+
 ### Settings
+
+<p>
+<img src="docs/images/texturiser_menu.jpg" alt="The settings menu of the Texturiser, with a wheel showing the mix of blocks" width="49%">
+<img src="docs/images/building_menu.jpg" alt="The settings menu of the Building Tool, with a wheel to choose the mode" width="49%">
+</p>
 
 In the menu, left-click an option to go to the previous choice and right-click for the next. On the Building Tool, click a
 slice of the wheel to pick that mode, or left-click and right-click its middle to step through them. On the Texturiser
@@ -50,6 +61,10 @@ pattern for a big build. High makes patches about 16 blocks wide, so one click m
 
 ### Building modes
 
+<img src="docs/images/building.jpg" alt="A column, a wall, stairs, a flat area and a grid">
+
+*From left to right: Column, Wall, Stairs, Area and Grid.*
+
 | Mode | From the top or bottom of a block | From a side |
 | --- | --- | --- |
 | Area | A flat square | A flat square |
@@ -63,6 +78,11 @@ pattern for a big build. High makes patches about 16 blocks wide, so one click m
 | Grid | Every other block in a square | The same |
 
 ### Ring Tool
+
+<p>
+<img src="docs/images/ring_preview.jpg" alt="The green outline of a ring, with the number of blocks it needs" width="53%">
+<img src="docs/images/ring.jpg" alt="A round stone building with a path around it, made of several rings" width="40%">
+</p>
 
 1. **Sneak + right-click** a block to set the centre. Particles mark it, and the tooltip shows its position.
 2. Choose the size with **Alt + V**. The outline and the number of blocks update as you go.
@@ -87,6 +107,10 @@ Rings match the "thick" style of pixel circle generators. Even when 1 thick, a r
 there are no gaps.
 
 ### Gradient Tool
+
+<img src="docs/images/gradient_directions.jpg" alt="Three walls fading from dark to light: from the centre, from the bottom and from one side">
+
+*Dark to light in each direction: Radial, Vertical and Linear.*
 
 1. Put the first mix of blocks in your hotbar, press **Alt + V**, type a name and click **Save**. It becomes palette A.
 2. Do the same with the second mix, under another name. It becomes palette B.
@@ -114,6 +138,8 @@ only starts if you have everything. Blocks that are already right are skipped.
 - In small areas, clumping can give noticeably more of one palette, as only a few patches fit.
 
 #### Saved palettes
+
+<img src="docs/images/gradient_menu.jpg" alt="The settings menu of the Gradient Tool, with an example of the fade and buttons for the palettes" width="60%">
 
 A palette remembers the blocks in your hotbar and their amounts. Saving with a name that is taken replaces that palette, and **X** deletes the one whose
 name is in the box. A tool holds up to 16. They are stored on the tool, so another tool doesn't have them.
