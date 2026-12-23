@@ -13,5 +13,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * @param side   the side that was clicked, used for the animation
  * @param spent  the item the player used; empty if it was free, as in creative mode
  * @param gained what the player got for the old block
+ * @param stored whether the item came out of storage the player carries, so undoing puts it back there
  */
-public record Change(BlockPos pos, Direction side, BlockState before, BlockState after, ItemStack spent, List<ItemStack> gained) {}
+public record Change(BlockPos pos, Direction side, BlockState before, BlockState after, ItemStack spent, List<ItemStack> gained,
+        boolean stored) {
+    public Change(BlockPos pos, Direction side, BlockState before, BlockState after, ItemStack spent, List<ItemStack> gained) {
+        this(pos, side, before, after, spent, gained, false);
+    }
+
+    public Change fromStorage() {
+        return new Change(pos, side, before, after, spent, gained, true);
+    }
+}

@@ -3,6 +3,7 @@ package com.joshuaberry.palettegadgets;
 import com.joshuaberry.palettegadgets.generator.GeneratorSwitch;
 import com.joshuaberry.palettegadgets.item.GadgetRun;
 import com.joshuaberry.palettegadgets.network.ModPayloads;
+import com.joshuaberry.palettegadgets.placement.StoredBlocks;
 import com.joshuaberry.palettegadgets.registry.ModBlocks;
 import com.joshuaberry.palettegadgets.registry.ModCapabilities;
 import com.joshuaberry.palettegadgets.registry.ModCreativeTabs;
@@ -47,15 +48,20 @@ public final class PaletteGadgets {
         modEventBus.addListener(ModPayloads::register);
         modEventBus.addListener(ModCapabilities::register);
 
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> GadgetRun.tickAll());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+            GadgetRun.tickAll();
+            StoredBlocks.tick(event.getServer());
+        });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             GadgetRun.stop(event.getEntity());
             UndoHistory.forget(event.getEntity());
+            StoredBlocks.forget(event.getEntity());
         });
         // In singleplayer the game keeps running after leaving a world, so clear everything for the next one.
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             GadgetRun.stopAll();
             UndoHistory.clear();
+            StoredBlocks.clear();
         });
     }
 }

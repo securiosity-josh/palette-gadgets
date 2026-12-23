@@ -3,9 +3,11 @@ package com.joshuaberry.palettegadgets.item;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.joshuaberry.palettegadgets.area.FadeDirection;
 import com.joshuaberry.palettegadgets.area.Gradient;
@@ -156,6 +158,16 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
                 .sorted(Comparator.comparingDouble(Step::progress))
                 .map(Step::pos)
                 .toList();
+    }
+
+    @Override
+    public Set<ResourceLocation> blocksFromAnywhere(ItemStack tool) {
+        GradientSettings settings = GadgetSettings.of(tool).gradient();
+        SavedPalettes saved = tool.getOrDefault(ModDataComponents.SAVED_PALETTES, SavedPalettes.EMPTY);
+        Set<ResourceLocation> blocks = new HashSet<>();
+        saved.find(settings.paletteA()).ifPresent(palette -> blocks.addAll(palette.blocks()));
+        saved.find(settings.paletteB()).ifPresent(palette -> blocks.addAll(palette.blocks()));
+        return blocks;
     }
 
     /** Always chosen beforehand, in creative mode too, because the blocks don't come from the hotbar's mix. */

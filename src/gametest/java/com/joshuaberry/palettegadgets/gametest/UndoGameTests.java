@@ -1,5 +1,6 @@
 package com.joshuaberry.palettegadgets.gametest;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import com.joshuaberry.palettegadgets.Config;
@@ -15,6 +16,7 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
@@ -22,6 +24,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -58,6 +61,50 @@ public final class UndoGameTests {
         UndoHistory.undoLast(player);
         assertItems(helper, player, Items.GOLD_BLOCK, 64);
         helper.succeed();
+    }
+
+    /** Backpacks and pocket storage work the same way as this shulker box. Undo has to take the drops back out. */
+    @GameTest(template = "empty")
+    public static void dropsGoIntoStorageThatHasThem(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
+        player.getInventory().setItem(20, box(new ItemStack(Items.DIRT), new ItemStack(Items.COBBLESTONE, 50)));
+        click(helper, player, CENTER);
+        assertInBox(helper, player, 20, Items.COBBLESTONE, 64); // full, and the rest doesn't start a second stack
+        assertItems(helper, player, Items.COBBLESTONE, 11);
+
+        UndoHistory.undoLast(player);
+        assertBlocks(helper, 1, Blocks.STONE, 25);
+        assertInBox(helper, player, 20, Items.COBBLESTONE, 50);
+        assertItems(helper, player, Items.COBBLESTONE, 0);
+        assertItems(helper, player, Items.GOLD_BLOCK, 64);
+        helper.succeed();
+    }
+
+    /** Stacked containers share their contents, so filling them would create items. */
+    @GameTest(template = "empty")
+    public static void dropsStayOutOfOtherStorage(GameTestHelper helper) {
+        floor(helper, Blocks.STONE);
+        Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
+        player.getInventory().setItem(20, box(new ItemStack(Items.DIRT)));
+        player.getInventory().setItem(21, box(new ItemStack(Items.COBBLESTONE)).copyWithCount(2));
+        click(helper, player, CENTER);
+        assertInBox(helper, player, 20, Items.COBBLESTONE, 0);
+        assertInBox(helper, player, 21, Items.COBBLESTONE, 1);
+        assertItems(helper, player, Items.COBBLESTONE, 25);
+        helper.succeed();
+    }
+
+    private static ItemStack box(ItemStack... contents) {
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(contents)));
+        return box;
+    }
+
+    private static void assertInBox(GameTestHelper helper, Player player, int slot, Item item, int expected) {
+        int found = player.getInventory().getItem(slot).get(DataComponents.CONTAINER).nonEmptyStream()
+                .filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
+        helper.assertTrue(found == expected, "Expected " + expected + " " + item + " in the box, but found " + found);
     }
 
     /** If the drops have been put away or spent, undo waits for them rather than making free stone. */

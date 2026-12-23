@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.function.Function;
 
@@ -12,12 +13,12 @@ import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.palette.ClumpedPicker;
 import com.joshuaberry.palettegadgets.palette.Clumping;
 import com.joshuaberry.palettegadgets.palette.HotbarPalette;
-import com.joshuaberry.palettegadgets.palette.HotbarRefill;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
 import com.joshuaberry.palettegadgets.palette.SavedPalettes;
 import com.joshuaberry.palettegadgets.palette.SelectedBlock;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
 import com.joshuaberry.palettegadgets.palette.WeightedPicker;
+import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.ChatFormatting;
@@ -32,7 +33,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -52,8 +52,8 @@ import net.minecraft.world.phys.Vec3;
  * <p>In random mode it mixes the blocks in the hotbar. Otherwise it uses the one block picked with shift + right-click.
  *
  * <p>Normally the odds follow the hotbar, so they shift as stacks run down. Locking the pattern stores the current
- * ratio on the tool as a {@link LockedPalette}, which keeps it the same for a whole build. A locked tool also refills the
- * hotbar from the rest of the inventory, using {@link HotbarRefill}.
+ * ratio on the tool as a {@link LockedPalette}, which keeps it the same for a whole build. A locked tool takes
+ * the blocks from anywhere the player carries them, using {@link FoundBlock}, so the hotbar is free for other things.
  */
 public abstract class PaletteGadgetItem extends Item {
     /** Names of the key bindings. They are here, not in client code, so the tooltip can use them. */
@@ -303,34 +303,39 @@ public abstract class PaletteGadgetItem extends Item {
         return true;
     }
 
-    /** Picks the block to use at a position that has no planned one, or returns empty if the tool can't continue. */
-    static Optional<ItemStack> pickBlock(Player player, ItemStack tool, BlockPos pos) {
+    /** The blocks this tool can take from anywhere the player carries them, instead of only from the hotbar. */
+    public Set<ResourceLocation> blocksFromAnywhere(ItemStack tool) {
         if (!GadgetSettings.of(tool).random()) {
-            return Optional.ofNullable(tool.get(ModDataComponents.SELECTED_BLOCK))
-                    .flatMap(block -> SelectedBlock.find(player, block));
+            ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+            return selected == null ? Set.of() : Set.of(selected);
         }
-        Inventory inventory = player.getInventory();
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
-        if (locked == null) {
-            return pickRandom(HotbarPalette.read(inventory), stack -> LockedPalette.idOf(stack).toString(), tool, pos);
-        }
-        return pickRandom(locked.entries(), ResourceLocation::toString, tool, pos).flatMap(block -> findInHotbar(player, tool, block));
+        return locked == null ? Set.of() : locked.blocks();
     }
 
-    /** Finds a planned block in the hotbar. Refills the hotbar first if the pattern is locked. */
-    static Optional<ItemStack> findInHotbar(Player player, ItemStack tool, ResourceLocation block) {
-        Inventory inventory = player.getInventory();
-        LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
-        if (locked != null) {
-            // Covers blocks that ran out earlier and have been picked up since.
-            HotbarRefill.fetchMissing(inventory, locked);
-            // Stop as soon as any block is missing, even if this pick wouldn't have needed it. Carrying on with the others
-            // would slowly skew the pattern.
-            if (locked.firstMissing(inventory).isPresent()) {
-                return Optional.empty();
-            }
+    /** Picks the block to use at a position that has no planned one, or returns empty if the tool can't continue. */
+    static Optional<FoundBlock> pickBlock(Player player, ItemStack tool, BlockPos pos) {
+        if (!GadgetSettings.of(tool).random()) {
+            return Optional.ofNullable(tool.get(ModDataComponents.SELECTED_BLOCK))
+                    .flatMap(block -> FoundBlock.anywhere(player, block));
         }
-        return LockedPalette.findInHotbar(inventory, block);
+        LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
+        if (locked == null) {
+            return pickRandom(HotbarPalette.read(player.getInventory()), stack -> LockedPalette.idOf(stack).toString(), tool, pos)
+                    .map(FoundBlock::inInventory);
+        }
+        return pickRandom(locked.entries(), ResourceLocation::toString, tool, pos).flatMap(block -> findPlanned(player, tool, block));
+    }
+
+    /** Finds a planned block: in the hotbar, or anywhere if the pattern is locked. */
+    static Optional<FoundBlock> findPlanned(Player player, ItemStack tool, ResourceLocation block) {
+        LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
+        if (locked == null) {
+            return LockedPalette.findInHotbar(player.getInventory(), block).map(FoundBlock::inInventory);
+        }
+        // Stop as soon as any block is missing, even if this pick wouldn't have needed it. Carrying on with the others
+        // would slowly skew the pattern.
+        return locked.firstMissing(player).isPresent() ? Optional.empty() : FoundBlock.anywhere(player, block);
     }
 
     /** Always the same for the same tool and position, until the tool is rerolled. */
@@ -353,11 +358,9 @@ public abstract class PaletteGadgetItem extends Item {
             return;
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
-        Optional<ResourceLocation> missing = locked == null ? Optional.empty() : locked.firstMissing(player.getInventory());
+        Optional<ResourceLocation> missing = locked == null ? Optional.empty() : locked.firstMissing(player);
         player.displayClientMessage(missing
-                .map(block -> Component.translatable(HotbarRefill.isInMainInventory(player.getInventory(), block)
-                        ? "message.palettegadgets.hotbar_full"
-                        : "message.palettegadgets.missing", LockedPalette.nameOf(block)))
+                .map(block -> Component.translatable("message.palettegadgets.missing", LockedPalette.nameOf(block)))
                 .orElseGet(() -> Component.translatable("message.palettegadgets.no_blocks")), true);
     }
 

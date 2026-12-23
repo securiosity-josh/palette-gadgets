@@ -11,10 +11,8 @@ import java.util.UUID;
 
 import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.generator.GeneratorSwitch;
-import com.joshuaberry.palettegadgets.palette.HotbarRefill;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
-import com.joshuaberry.palettegadgets.palette.SelectedBlock;
-import com.joshuaberry.palettegadgets.registry.ModDataComponents;
+import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.joshuaberry.palettegadgets.undo.Change;
 import com.joshuaberry.palettegadgets.undo.UndoHistory;
 
@@ -24,7 +22,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
@@ -163,13 +160,13 @@ public final class GadgetRun {
         }
         ResourceLocation planned = plan.blocks().get(pos);
         // Look for the block again each time, because the previous one may have used up a stack.
-        Optional<ItemStack> picked;
+        Optional<FoundBlock> picked;
         if (planned != null && plan.anywhere()) {
-            picked = SelectedBlock.find(player, planned);
+            picked = FoundBlock.anywhere(player, planned);
         } else {
             // Nothing is planned if the blocks should have run out by now, and a planned one can be gone if the player has moved it.
             // Go on with whatever is left.
-            picked = Optional.ofNullable(planned).flatMap(block -> PaletteGadgetItem.findInHotbar(player, tool, block))
+            picked = Optional.ofNullable(planned).flatMap(block -> PaletteGadgetItem.findPlanned(player, tool, block))
                     .or(() -> PaletteGadgetItem.pickBlock(player, tool, pos));
         }
         if (picked.isEmpty()) {
@@ -180,17 +177,14 @@ public final class GadgetRun {
             }
             return false;
         }
-        ItemStack block = picked.get();
-        Item blockItem = block.getItem();
-        action.apply(level, player, hand, block, hit, pos).ifPresent(change -> {
-            changes.add(change);
+        FoundBlock block = picked.get();
+        action.apply(level, player, hand, block.stack(), hit, pos).ifPresent(change -> {
+            changes.add(block.storage() == null ? change : change.fromStorage());
             if (cost > 0) {
                 GadgetEnergy.set(tool, GadgetEnergy.get(tool) - cost);
             }
-            if (GadgetSettings.of(tool).random() && tool.has(ModDataComponents.LOCKED_PALETTE)) {
-                HotbarRefill.replaceEmptied(player.getInventory(), block, blockItem);
-            }
         });
+        block.putBack(player);
         return true;
     }
 }

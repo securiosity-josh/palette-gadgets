@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.joshuaberry.palettegadgets.item.GadgetRun;
 import com.joshuaberry.palettegadgets.network.SwapEffectPayload;
 import com.joshuaberry.palettegadgets.placement.BlockExchanger;
+import com.joshuaberry.palettegadgets.placement.CarriedStorage;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -106,7 +107,7 @@ public final class UndoHistory {
             } else if (!isUntouched(level, change)) {
                 impossible++;
             } else {
-                ItemStack missing = player.hasInfiniteMaterials() ? ItemStack.EMPTY : firstMissing(player.getInventory(), change.gained());
+                ItemStack missing = player.hasInfiniteMaterials() ? ItemStack.EMPTY : firstMissing(player, change.gained());
                 if (!missing.isEmpty()) {
                     waiting.add(change);
                     needed = missing.getHoverName();
@@ -163,11 +164,11 @@ public final class UndoHistory {
     }
 
     /** The first of these stacks the player doesn't have enough of, or an empty stack if they have them all. */
-    private static ItemStack firstMissing(Inventory inventory, List<ItemStack> wanted) {
+    private static ItemStack firstMissing(Player player, List<ItemStack> wanted) {
         for (ItemStack stack : wanted) {
             int needed = wanted.stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
-            int held = inventory.items.stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
-            if (held < needed) {
+            int held = player.getInventory().items.stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
+            if (held < needed && held + CarriedStorage.extract(player, stack, needed - held, true) < needed) {
                 return stack;
             }
         }
@@ -181,20 +182,29 @@ public final class UndoHistory {
         }
         Inventory inventory = player.getInventory();
         for (ItemStack gained : change.gained()) {
+            // The hotbar comes last, because taking from it would change the palette.
             int left = gained.getCount();
-            // Backwards, so the main inventory is used before the hotbar.
-            for (int slot = inventory.items.size() - 1; slot >= 0 && left > 0; slot--) {
-                ItemStack held = inventory.items.get(slot);
-                if (ItemStack.isSameItemSameComponents(held, gained)) {
-                    int taken = Math.min(left, held.getCount());
-                    held.shrink(taken);
-                    left -= taken;
-                }
-            }
+            left -= takeFrom(inventory, Inventory.getSelectionSize(), inventory.items.size(), gained, left);
+            left -= CarriedStorage.extract(player, gained, left, false);
+            takeFrom(inventory, 0, Inventory.getSelectionSize(), gained, left);
         }
-        ItemStack refund = change.spent().copy();
+        ItemStack refund = change.stored() ? CarriedStorage.insert(player, change.spent()) : change.spent().copy();
         if (!refund.isEmpty() && !inventory.add(refund)) {
             player.drop(refund, false);
         }
+    }
+
+    /** Takes up to this many of an item from a range of slots, and returns how many it took. */
+    private static int takeFrom(Inventory inventory, int firstSlot, int endSlot, ItemStack wanted, int amount) {
+        int left = amount;
+        for (int slot = firstSlot; slot < endSlot && left > 0; slot++) {
+            ItemStack held = inventory.items.get(slot);
+            if (ItemStack.isSameItemSameComponents(held, wanted)) {
+                int taken = Math.min(left, held.getCount());
+                held.shrink(taken);
+                left -= taken;
+            }
+        }
+        return amount - left;
     }
 }

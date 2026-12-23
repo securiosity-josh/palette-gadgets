@@ -16,5 +16,6 @@ public final class ModPayloads {
         registrar.playToServer(PickBlockPayload.TYPE, PickBlockPayload.STREAM_CODEC, PickBlockPayload::handle);
         registrar.playToServer(EditPalettePayload.TYPE, EditPalettePayload.STREAM_CODEC, EditPalettePayload::handle);
         registrar.playToClient(SwapEffectPayload.TYPE, SwapEffectPayload.STREAM_CODEC, SwapEffectPayload::handle);
+        registrar.playToClient(StoredBlocksPayload.TYPE, StoredBlocksPayload.STREAM_CODEC, StoredBlocksPayload::handle);
     }
 }

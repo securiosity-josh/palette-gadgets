@@ -5,7 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -17,6 +20,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -63,12 +67,16 @@ public record LockedPalette(List<WeightedEntry<ResourceLocation>> entries) {
                 .findFirst();
     }
 
-    /** The first block of this palette that is not in the hotbar, or empty if they are all there. */
-    public Optional<ResourceLocation> firstMissing(Inventory inventory) {
+    /** The first block of this palette that the player isn't carrying anywhere, or empty if they have them all. */
+    public Optional<ResourceLocation> firstMissing(Player player) {
         return entries.stream()
                 .map(WeightedEntry::value)
-                .filter(block -> findInHotbar(inventory, block).isEmpty())
+                .filter(block -> !FoundBlock.isAvailable(player, block))
                 .findFirst();
+    }
+
+    public Set<ResourceLocation> blocks() {
+        return entries.stream().map(WeightedEntry::value).collect(Collectors.toSet());
     }
 
     /** One line per block, such as "67% Stone". */

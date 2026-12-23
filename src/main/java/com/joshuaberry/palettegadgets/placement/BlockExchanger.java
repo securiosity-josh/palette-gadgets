@@ -129,7 +129,7 @@ public final class BlockExchanger {
         List<ItemStack> gained = drops.stream().map(ItemStack::copy).toList();
         stack.consume(1, player); // does nothing in creative mode
         player.awardStat(Stats.ITEM_USED.get(item));
-        drops.forEach(drop -> giveToMainInventory(player, drop));
+        drops.forEach(drop -> giveDrop(player, drop));
         return Optional.of(new Change(pos, clicked.getDirection(), oldState, newState, spent, gained));
     }
 
@@ -208,13 +208,15 @@ public final class BlockExchanger {
     }
 
     /**
-     * Skips the hotbar on purpose: a drop landing there would become part of the palette, so swapping out stone would
+     * Fills carried storage that already has this item first, then the inventory, and drops the rest.
+     *
+     * <p>Skips the hotbar on purpose: a drop landing there would become part of the palette, so swapping out stone would
      * start placing cobblestone.
      */
-    private static void giveToMainInventory(Player player, ItemStack drop) {
+    private static void giveDrop(Player player, ItemStack drop) {
         var mainInventory = new RangedWrapper(
                 new PlayerMainInvWrapper(player.getInventory()), Inventory.getSelectionSize(), Inventory.INVENTORY_SIZE);
-        ItemStack leftover = ItemHandlerHelper.insertItemStacked(mainInventory, drop, false);
+        ItemStack leftover = ItemHandlerHelper.insertItemStacked(mainInventory, CarriedStorage.insert(player, drop), false);
         if (!leftover.isEmpty()) {
             player.drop(leftover, false);
         }

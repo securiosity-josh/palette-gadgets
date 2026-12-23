@@ -8,9 +8,9 @@ import java.util.Optional;
 
 import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.palette.HotbarPalette;
-import com.joshuaberry.palettegadgets.palette.HotbarRefill;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
+import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.core.BlockPos;
@@ -24,7 +24,8 @@ import net.minecraft.world.item.ItemStack;
  * must only depend on things both sides know.
  *
  * @param blocks   the chosen block for each position. Positions may be missing, if the blocks or power run out before then
- * @param anywhere whether the blocks can come from the whole inventory, instead of only the hotbar
+ * @param anywhere whether to keep to this plan and take the blocks from anywhere. If not, the tool goes on with what it has when a
+ *                 planned block is gone
  */
 public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
     /** How many of a block are needed, and how many the player has. */
@@ -81,9 +82,9 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
             this.limited = stopWhenOut && !free;
             this.followsStock = mixesHotbar && !free;
             for (WeightedEntry<ResourceLocation> entry : entries) {
-                left.put(entry.value(), mixesHotbar ? entry.weight() : count(player, entry.value()));
+                left.put(entry.value(), mixesHotbar ? entry.weight() : FoundBlock.count(player, entry.value()));
             }
-            if (stopWhenOut && random && locked != null && !HotbarRefill.canFetchMissing(player.getInventory(), locked)) {
+            if (stopWhenOut && random && locked != null && locked.firstMissing(player).isPresent()) {
                 entries = List.of(); // the tool won't start
             }
         }
@@ -150,7 +151,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
         Map<ResourceLocation, Integer> needed = new HashMap<>();
         blocks.values().forEach(block -> needed.merge(block, 1, Integer::sum));
         return needed.entrySet().stream()
-                .map(entry -> new Need(entry.getKey(), entry.getValue(), count(player, entry.getKey())))
+                .map(entry -> new Need(entry.getKey(), entry.getValue(), FoundBlock.count(player, entry.getKey())))
                 // By name when equal, so the list doesn't jump around.
                 .sorted(Comparator.comparingInt(Need::needed).reversed().thenComparing(need -> need.block().toString()))
                 .toList();
@@ -160,17 +161,11 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
     private static int held(Player player, ItemStack tool) {
         if (!GadgetSettings.of(tool).random()) {
             ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
-            return selected == null ? 0 : count(player, selected);
+            return selected == null ? 0 : FoundBlock.count(player, selected);
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
         return locked == null
                 ? HotbarPalette.read(player.getInventory()).stream().mapToInt(WeightedEntry::weight).sum()
-                : locked.entries().stream().mapToInt(entry -> count(player, entry.value())).sum();
-    }
-
-    private static int count(Player player, ResourceLocation block) {
-        return player.getInventory().items.stream()
-                .filter(stack -> !stack.isEmpty() && LockedPalette.idOf(stack).equals(block))
-                .mapToInt(ItemStack::getCount).sum();
+                : locked.entries().stream().mapToInt(entry -> FoundBlock.count(player, entry.value())).sum();
     }
 }

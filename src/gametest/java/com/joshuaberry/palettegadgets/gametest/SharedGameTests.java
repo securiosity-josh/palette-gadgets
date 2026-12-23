@@ -19,6 +19,9 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import com.joshuaberry.palettegadgets.registry.ModItems;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
+import com.joshuaberry.palettegadgets.undo.UndoHistory;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -137,50 +140,65 @@ public final class SharedGameTests {
         helper.succeed();
     }
 
+    /** The hotbar is full of other things, and the blocks are in two places. */
     @GameTest(template = "empty")
-    public static void lockedPatternRefillsTheSameSlot(GameTestHelper helper) {
-        // The empty slot 1 must stay empty: refills belong in slot 2, where the stone was.
-        Player player = playerWith(helper, 5, ItemStack.EMPTY, new ItemStack(Items.STONE, 2));
-        player.getInventory().setItem(20, new ItemStack(Items.STONE, 10));
-        player.getInventory().setItem(30, new ItemStack(Items.STONE, 64));
-        player.getMainHandItem().set(ModDataComponents.LOCKED_PALETTE, onlyStone());
-        floor(helper);
-        click(helper, player, CENTER, Direction.UP);
-
-        assertCount(helper, "blocks placed", 25, countBlocks(helper, Blocks.STONE));
-        assertCount(helper, "items left", 2 + 10 + 64 - 25, player.getInventory().countItem(Items.STONE));
-        assertCount(helper, "items in the refilled slot", 64 - 13, player.getInventory().getItem(2).getCount());
-        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "Refill went into the wrong slot");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void lockedPatternFetchesABlockThatRanOutEarlier(GameTestHelper helper) {
-        Player player = playerWith(helper, 1);
-        player.getInventory().setItem(20, new ItemStack(Items.STONE, 10));
-        player.getMainHandItem().set(ModDataComponents.LOCKED_PALETTE, onlyStone());
-        floor(helper);
-        click(helper, player, CENTER, Direction.UP);
-
-        assertCount(helper, "blocks placed", 1, countBlocks(helper, Blocks.STONE));
-        assertCount(helper, "items left", 9, player.getInventory().countItem(Items.STONE));
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void refillNeverReplacesOtherItems(GameTestHelper helper) {
+    public static void lockedPatternLeavesTheHotbarAlone(GameTestHelper helper) {
         ItemStack[] full = new ItemStack[8];
         Arrays.setAll(full, i -> new ItemStack(Items.STICK));
-        Player player = playerWith(helper, 1, full);
+        full[0] = new ItemStack(Items.STONE, 5);
+        Player player = playerWith(helper, 5, full);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 10));
+        player.getInventory().setItem(30, box(new ItemStack(Items.STONE, 12)));
         player.getMainHandItem().set(ModDataComponents.LOCKED_PALETTE, onlyStone());
         floor(helper);
         click(helper, player, CENTER, Direction.UP);
 
-        assertCount(helper, "blocks placed", 0, countBlocks(helper, Blocks.STONE));
-        assertCount(helper, "sticks left", 8, player.getInventory().countItem(Items.STICK));
-        assertCount(helper, "stone left", 10, player.getInventory().countItem(Items.STONE));
+        // 10 from the inventory, then 12 from the box, and only then the hotbar.
+        assertCount(helper, "blocks placed", 25, countBlocks(helper, Blocks.STONE));
+        assertCount(helper, "stone in the hotbar", 2, player.getInventory().getItem(1).getCount());
+        assertCount(helper, "stone in the box", 0, stored(player, 30));
+        assertCount(helper, "sticks left", 7, player.getInventory().countItem(Items.STICK));
         helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void undoPutsBlocksBackIntoStorage(GameTestHelper helper) {
+        Player player = playerWith(helper, 5);
+        player.getInventory().setItem(30, box(new ItemStack(Items.STONE, 40)));
+        player.getMainHandItem().set(ModDataComponents.LOCKED_PALETTE, onlyStone());
+        floor(helper);
+        click(helper, player, CENTER, Direction.UP);
+        assertCount(helper, "stone in the box", 15, stored(player, 30));
+        UndoHistory.undoLast(player);
+        assertCount(helper, "blocks left", 0, countBlocks(helper, Blocks.STONE));
+        assertCount(helper, "stone in the box after undo", 40, stored(player, 30));
+        assertCount(helper, "loose stone", 0, player.getInventory().countItem(Items.STONE));
+        helper.succeed();
+    }
+
+    /** Torches can't go here, so every one that was taken out has to go back. */
+    @GameTest(template = "empty")
+    public static void unusedBlocksGoBackIntoStorage(GameTestHelper helper) {
+        Player player = playerWith(helper, 5);
+        player.getInventory().setItem(30, box(new ItemStack(Items.TORCH, 3)));
+        player.getMainHandItem().set(ModDataComponents.LOCKED_PALETTE,
+                new LockedPalette(List.of(new WeightedEntry<>(ResourceLocation.withDefaultNamespace("torch"), 1))));
+        floor(helper);
+        click(helper, player, CENTER, Direction.UP);
+        int inBox = player.getInventory().getItem(30).get(DataComponents.CONTAINER).nonEmptyStream().mapToInt(ItemStack::getCount).sum();
+        assertCount(helper, "torches in the box", 3, inBox);
+        helper.succeed();
+    }
+
+    private static ItemStack box(ItemStack contents) {
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(contents)));
+        return box;
+    }
+
+    private static int stored(Player player, int slot) {
+        return player.getInventory().getItem(slot).get(DataComponents.CONTAINER).nonEmptyStream()
+                .filter(stack -> stack.is(Items.STONE)).mapToInt(ItemStack::getCount).sum();
     }
 
     @GameTest(template = "empty")

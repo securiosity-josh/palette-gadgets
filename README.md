@@ -49,8 +49,10 @@ the wheel shows your mix of blocks, on the Ring Gadget the ring from above, and 
 | Preview | On: shows see-through blocks where they will go. Off: only outlines. Your own choice, the same for every gadget |
 | Pattern | Follows hotbar: the odds shift as stacks run down. Locked: keeps the current mix for the whole build. Only used while Random is on |
 
-While the pattern is locked, empty hotbar slots are refilled from the rest of your inventory. If you run out of a block
-completely, the gadget stops and tells you which.
+The hotbar only matters while you choose a mix. Once the pattern is locked, the blocks can be anywhere in your inventory, or in
+storage you carry, like backpacks and pocket storage, so you can use the hotbar for other things. The gadget takes from
+your main inventory first, then storage, then the hotbar. If you run out of a block completely, it stops and tells you which.
+A picked block and the Gradient Gadget's palettes work the same way.
 
 Clumping goes by world position, so separate clicks join up, and all the gadgets make the same patches. The patches also depend
 on the mix, though. In survival, with the pattern following the hotbar, the odds shift as you use up blocks, so lock the
@@ -147,7 +149,8 @@ world.
 - Unbreakable blocks, blocks that store something (such as chests and machines), doors, plants and torches.
 - Blocks you couldn't see from the clicked side because a solid block covers them.
 
-In survival you get normal mining drops, so stone gives cobblestone and glass gives nothing. They go into your main
+In survival you get normal mining drops, so stone gives cobblestone and glass gives nothing. Storage items you carry, like
+backpacks and pocket storage, are topped up first if they already hold that block. The rest goes into your main
 inventory, not your hotbar, so they don't become part of your palette. If it is full, they drop on the ground. Stairs,
 logs and slabs keep their direction when swapped for the same kind of block.
 
