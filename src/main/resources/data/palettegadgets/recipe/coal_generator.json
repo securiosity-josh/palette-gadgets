@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "palettegadgets:coal_generator_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CIC",
+    "IFI",
+    "RIR"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "result": {
+    "id": "palettegadgets:coal_generator",
+    "count": 1
+  }
+}
