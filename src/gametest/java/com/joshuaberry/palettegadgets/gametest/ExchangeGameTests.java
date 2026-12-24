@@ -6,7 +6,6 @@ import java.util.function.Consumer;
 import com.joshuaberry.palettegadgets.Config;
 import com.joshuaberry.palettegadgets.PaletteGadgets;
 import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
-import com.joshuaberry.palettegadgets.item.ArraySettings;
 import com.joshuaberry.palettegadgets.item.GadgetRun;
 import com.joshuaberry.palettegadgets.item.GadgetSettings;
 import com.joshuaberry.palettegadgets.item.GradientSettings;
@@ -212,9 +211,9 @@ public final class ExchangeGameTests {
     public static void menuSettingsAreApplied(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack tool = ModItems.TEXTURISER_GADGET.toStack();
-        helper.assertTrue(GadgetSettings.of(tool).equals(new GadgetSettings(1, false, true, false, true, Clumping.OFF, false, RingSettings.DEFAULT, GradientSettings.DEFAULT, ArraySettings.DEFAULT)), "Wrong defaults");
+        helper.assertTrue(GadgetSettings.of(tool).equals(new GadgetSettings(1, false, true, false, true, Clumping.OFF, false, RingSettings.DEFAULT, GradientSettings.DEFAULT)), "Wrong defaults");
 
-        GadgetSettings changed = new GadgetSettings(9, true, false, false, false, Clumping.HIGH, true, RingSettings.DEFAULT, GradientSettings.DEFAULT, ArraySettings.DEFAULT);
+        GadgetSettings changed = new GadgetSettings(9, true, false, false, false, Clumping.HIGH, true, RingSettings.DEFAULT, GradientSettings.DEFAULT);
         PaletteGadgetItem.applySettings(player, tool, changed);
         helper.assertTrue(GadgetSettings.of(tool).equals(changed), "Settings were not applied");
         // There are no blocks in the hotbar to lock, so locking must fail without changing anything.

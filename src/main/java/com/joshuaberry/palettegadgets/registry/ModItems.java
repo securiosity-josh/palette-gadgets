@@ -2,7 +2,6 @@ package com.joshuaberry.palettegadgets.registry;
 
 import com.joshuaberry.palettegadgets.PaletteGadgets;
 import com.joshuaberry.palettegadgets.item.GradientGadgetItem;
-import com.joshuaberry.palettegadgets.item.PolarArrayGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingGadgetItem;
 import com.joshuaberry.palettegadgets.item.TexturiserGadgetItem;
 
@@ -25,8 +24,6 @@ public final class ModItems {
             ITEMS.registerItem("ring_gadget", RingGadgetItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<GradientGadgetItem> GRADIENT_GADGET =
             ITEMS.registerItem("gradient_gadget", GradientGadgetItem::new, new Item.Properties().stacksTo(1));
-    public static final DeferredItem<PolarArrayGadgetItem> POLAR_ARRAY_GADGET =
-            ITEMS.registerItem("polar_array_gadget", PolarArrayGadgetItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem(ModBlocks.COAL_GENERATOR);
 
     static {

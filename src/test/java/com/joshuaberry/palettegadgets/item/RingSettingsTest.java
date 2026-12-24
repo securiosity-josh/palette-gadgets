@@ -46,10 +46,10 @@ class RingSettingsTest {
     @Test
     void allToolSettingsSurviveTheNetwork() {
         GadgetSettings settings = new GadgetSettings(9, true, false, false, true, Clumping.HIGH, true, new RingSettings(31, 4, 12, true),
-                new GradientSettings(FadeDirection.VERTICAL, 40, false, true, "Walls", "Moss"), new ArraySettings(8, 45, false, 12, true, true));
+                new GradientSettings(FadeDirection.VERTICAL, 40, false, true, "Walls", "Moss"));
         for (GadgetSettings sent : List.of(settings, settings.withFuzzy(false), settings.withConnected(true), settings.withLocked(true),
                 settings.withRandom(false), settings.withFluids(false), settings.withRing(RingSettings.DEFAULT),
-                settings.withGradient(GradientSettings.DEFAULT), settings.withArray(ArraySettings.DEFAULT))) {
+                settings.withGradient(GradientSettings.DEFAULT))) {
             ByteBuf buffer = Unpooled.buffer();
             GadgetSettings.STREAM_CODEC.encode(buffer, sent);
             assertEquals(sent, GadgetSettings.STREAM_CODEC.decode(buffer));

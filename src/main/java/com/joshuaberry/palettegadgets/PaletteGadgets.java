@@ -1,5 +1,6 @@
 package com.joshuaberry.palettegadgets;
 
+import com.joshuaberry.palettegadgets.compat.Ae2Network;
 import com.joshuaberry.palettegadgets.generator.GeneratorSwitch;
 import com.joshuaberry.palettegadgets.item.GadgetRun;
 import com.joshuaberry.palettegadgets.network.ModPayloads;
@@ -14,8 +15,10 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -47,6 +50,12 @@ public final class PaletteGadgets {
         ModCreativeTabs.TABS.register(modEventBus);
         modEventBus.addListener(ModPayloads::register);
         modEventBus.addListener(ModCapabilities::register);
+        // Mods are set up at the same time on several threads, so enqueueWork makes this wait for its turn.
+        modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
+            if (ModList.get().isLoaded("ae2")) {
+                Ae2Network.install();
+            }
+        }));
 
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
             GadgetRun.tickAll();

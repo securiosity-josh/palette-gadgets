@@ -1,23 +1,20 @@
 package com.joshuaberry.palettegadgets.client;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.joml.Vector3f;
 
 import com.joshuaberry.palettegadgets.area.Gradient;
+import com.joshuaberry.palettegadgets.area.RingShape;
 import com.joshuaberry.palettegadgets.item.AnchoredGadgetItem;
-import com.joshuaberry.palettegadgets.item.ArrayLayout;
 import com.joshuaberry.palettegadgets.item.BlockPlan;
 import com.joshuaberry.palettegadgets.item.GadgetAction;
 import com.joshuaberry.palettegadgets.item.GadgetSettings;
 import com.joshuaberry.palettegadgets.item.GradientGadgetItem;
 import com.joshuaberry.palettegadgets.item.GradientPoints;
 import com.joshuaberry.palettegadgets.item.PaletteGadgetItem;
-import com.joshuaberry.palettegadgets.item.PolarArrayGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -42,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-/** While holding a gadget with a fixed shape: particles on the points that are set, the outline, and what it needs. */
+/** While holding the Ring Gadget or Gradient Gadget: particles on the points that are set, the outline, and what it needs. */
 final class ShapePreview {
     private static final int TICKS_BETWEEN_COUNTS = 10;
     private static final int MAX_LISTED_BLOCKS = 10;
@@ -53,28 +50,21 @@ final class ShapePreview {
     /** Keeps lines just off the blocks, so they don't flicker against them. */
     private static final float OFFSET = 0.003F;
 
-    /** Outlining something with more edges than this would be slow, and just a tangle of lines. */
-    private static final int MAX_EDGES = 6000;
-
-    /** One block side on the edge of the shape, seen from above, relative to the center block. */
+    /** One block side on the edge of the ring, seen from above, relative to the center block. */
     private record Edge(float x1, float z1, float x2, float z2) {}
 
     private static ItemStack tool = ItemStack.EMPTY;
     private static Optional<BlockPos> center = Optional.empty();
+    private static RingSettings settings = RingSettings.DEFAULT;
     private static Optional<AABB> box = Optional.empty();
     private static boolean exchange;
-    /** Whether the box is only what gets copied, and not what will change. */
-    private static boolean copying;
     private static AnchoredGadgetItem.Forecast forecast;
     private static long countMillis;
     private static Optional<Gradient> gradient = Optional.empty();
     private static int ticksUntilCount;
 
-    /** The shape the edges belong to, so they are only worked out again when it changes. */
-    private static Object edgesOf;
+    private static RingShape edgesOf;
     private static List<Edge> edges = List.of();
-    private static float bottom;
-    private static float top;
 
     private ShapePreview() {}
 
@@ -102,11 +92,7 @@ final class ShapePreview {
             forecast = item.forecast(player, hand, held);
             countMillis = (System.nanoTime() - start) / 1_000_000;
         }
-        copying = item instanceof PolarArrayGadgetItem;
-        if (copying) {
-            gradient = Optional.empty();
-            tickArray(player, held);
-        } else if (item instanceof RingGadgetItem) {
+        if (item instanceof RingGadgetItem) {
             box = Optional.empty();
             gradient = Optional.empty();
             tickRing(player, held);
@@ -123,36 +109,11 @@ final class ShapePreview {
 
     private static void tickRing(LocalPlayer player, ItemStack held) {
         center = RingGadgetItem.center(player.level(), held);
-        RingSettings settings = GadgetSettings.of(held).ring();
+        settings = GadgetSettings.of(held).ring();
         if (!settings.shape().equals(edgesOf)) {
             edgesOf = settings.shape();
-            edges = findEdges(settings.shape().positions(BlockPos.ZERO, 1));
+            edges = findEdges(edgesOf);
         }
-        bottom = 0;
-        top = settings.height();
-        markCenter(player);
-    }
-
-    /** The region to copy, the center, and around the copies an outline as high as the region. */
-    private static void tickArray(LocalPlayer player, ItemStack held) {
-        center = RingGadgetItem.center(player.level(), held);
-        box = cornersOf(GradientGadgetItem.points(player.level(), held));
-        Optional<ArrayLayout> layout = PolarArrayGadgetItem.layout(player.level(), held);
-        if (layout.isEmpty() || center.isEmpty()) {
-            edgesOf = null;
-            edges = List.of();
-        } else if (layout.get() != edgesOf) {
-            edgesOf = layout.get();
-            BlockPos middle = center.get();
-            edges = findEdges(layout.get().blocks().keySet().stream()
-                    .map(pos -> new BlockPos(pos.getX() - middle.getX(), 0, pos.getZ() - middle.getZ())).distinct().toList());
-            bottom = layout.get().bounds().map(bounds -> bounds.minY() - middle.getY()).orElse(0);
-            top = layout.get().bounds().map(bounds -> bounds.maxY() + 1 - middle.getY()).orElse(0);
-        }
-        markCenter(player);
-    }
-
-    private static void markCenter(LocalPlayer player) {
         if (player.tickCount % 3 == 0) {
             center.ifPresent(pos -> addMarker(player, pos, CENTER_MARKER));
         }
@@ -160,13 +121,9 @@ final class ShapePreview {
 
     private static void tickGradient(LocalPlayer player, ItemStack held) {
         Optional<GradientPoints> points = GradientGadgetItem.points(player.level(), held);
-        box = cornersOf(points);
+        // With only one corner, outline just that block.
+        box = points.flatMap(GradientPoints::area).map(AABB::of).or(() -> points.flatMap(GradientPoints::corner1).map(AABB::new));
         gradient = points.flatMap(set -> set.gradient(GadgetSettings.of(held).gradient()));
-    }
-
-    /** With only one corner, just that block. */
-    private static Optional<AABB> cornersOf(Optional<GradientPoints> points) {
-        return points.flatMap(GradientPoints::area).map(AABB::of).or(() -> points.flatMap(GradientPoints::corner1).map(AABB::new));
     }
 
     private static InteractionHand handWithTool(LocalPlayer player) {
@@ -185,14 +142,13 @@ final class ShapePreview {
                 pos.getY() + 1.1 + 0.3 * random.nextDouble(), pos.getZ() + 0.2 + 0.6 * random.nextDouble(), 0, 0.02, 0);
     }
 
-    private static List<Edge> findEdges(List<BlockPos> layer) {
-        Set<BlockPos> blocks = new HashSet<>(layer);
+    private static List<Edge> findEdges(RingShape ring) {
         List<Edge> found = new ArrayList<>();
-        for (BlockPos pos : layer) {
+        for (BlockPos pos : ring.positions(BlockPos.ZERO, 1)) {
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 int dx = side.getStepX();
                 int dz = side.getStepZ();
-                if (blocks.contains(pos.relative(side))) {
+                if (ring.contains(pos.getX() + dx, pos.getZ() + dz)) {
                     continue; // hidden between two blocks
                 }
                 float x = pos.getX() + 0.5F + dx * (0.5F + OFFSET);
@@ -201,7 +157,7 @@ final class ShapePreview {
                 found.add(new Edge(x - dz * 0.5F, z - dx * 0.5F, x + dz * 0.5F, z + dx * 0.5F));
             }
         }
-        return found.size() > MAX_EDGES ? List.of() : found;
+        return found;
     }
 
     static void render(RenderLevelStageEvent event) {
@@ -215,7 +171,7 @@ final class ShapePreview {
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         box.ifPresent(area -> LevelRenderer.renderLineBox(pose, lines, area.inflate(OFFSET),
-                copying || exchange ? 1.0F : 0.3F, copying || !exchange ? 1.0F : 0.75F, copying ? 1.0F : 0.3F, 0.8F));
+                exchange ? 1.0F : 0.3F, exchange ? 0.75F : 1.0F, 0.3F, 0.8F));
         // Outlines instead of particles, because these blocks are often inside a wall or floor.
         gradient.ifPresent(fade -> {
             renderMarker(pose, lines, fade.start(), fade.radial() ? CENTER_COLOR : START_COLOR);
@@ -225,7 +181,7 @@ final class ShapePreview {
         });
         center.ifPresent(pos -> {
             pose.translate(pos.getX(), pos.getY(), pos.getZ());
-            renderEdges(pose.last(), lines);
+            renderRing(pose.last(), lines);
         });
         pose.popPose();
         buffers.endBatch(RenderType.lines());
@@ -238,9 +194,9 @@ final class ShapePreview {
         }
     }
 
-    private static void renderEdges(PoseStack.Pose pose, VertexConsumer lines) {
-        float bottom = ShapePreview.bottom - OFFSET;
-        float top = ShapePreview.top + OFFSET;
+    private static void renderRing(PoseStack.Pose pose, VertexConsumer lines) {
+        float bottom = -OFFSET;
+        float top = settings.height() + OFFSET;
         for (Edge edge : edges) {
             line(pose, lines, edge.x1, bottom, edge.z1, edge.x2, bottom, edge.z2);
             line(pose, lines, edge.x1, top, edge.z1, edge.x2, top, edge.z2);

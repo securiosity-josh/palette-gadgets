@@ -12,8 +12,8 @@ import java.util.UUID;
 import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.generator.GeneratorSwitch;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
-import com.joshuaberry.palettegadgets.placement.CopiedBlocks;
 import com.joshuaberry.palettegadgets.placement.FoundBlock;
+import com.joshuaberry.palettegadgets.placement.NetworkLinks;
 import com.joshuaberry.palettegadgets.undo.Change;
 import com.joshuaberry.palettegadgets.undo.UndoHistory;
 
@@ -25,7 +25,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
@@ -151,6 +150,11 @@ public final class GadgetRun {
         return stopped || targets.isEmpty();
     }
 
+    private void explainOutOf(ResourceLocation block) {
+        player.displayClientMessage(NetworkLinks.explain(player,
+                Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(block))), true);
+    }
+
     /** Tries to change one position. Returns false if the tool can't go on at all. */
     private boolean change(ItemStack tool, BlockPos pos, List<Change> changes) {
         int cost = player.hasInfiniteMaterials() ? 0 : action.energyPerBlock();
@@ -161,10 +165,6 @@ public final class GadgetRun {
             return false;
         }
         ResourceLocation planned = plan.blocks().get(pos);
-        BlockState exact = plan.states().get(pos);
-        if (exact != null) {
-            return copy(tool, pos, exact, planned, cost, changes);
-        }
         // Look for the block again each time, because the previous one may have used up a stack.
         Optional<FoundBlock> picked;
         if (planned != null && plan.anywhere()) {
@@ -179,7 +179,7 @@ public final class GadgetRun {
             if (planned == null || !plan.anywhere()) {
                 PaletteGadgetItem.explainNoBlock(player, tool);
             } else { // there were enough at the start, but the player has used or dropped some since
-                player.displayClientMessage(Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(planned)), true);
+                explainOutOf(planned);
             }
             return false;
         }
@@ -191,25 +191,6 @@ public final class GadgetRun {
             }
         });
         block.putBack(player);
-        return true;
-    }
-
-    /** The same, for a block that has to be placed exactly like this. */
-    private boolean copy(ItemStack tool, BlockPos pos, BlockState state, ResourceLocation block, int cost, List<Change> changes) {
-        boolean free = player.hasInfiniteMaterials();
-        int amount = CopiedBlocks.cost(state);
-        if (!free && FoundBlock.count(player, block) < amount) {
-            player.displayClientMessage(Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(block)), true);
-            return false;
-        }
-        action.applyState(level, player, state, hit.getDirection(), pos).ifPresent(change -> {
-            if (!free) {
-                FoundBlock.Payment paid = FoundBlock.take(player, block, amount);
-                change = change.paidWith(paid.items(), paid.fromStorage());
-                GadgetEnergy.set(tool, GadgetEnergy.get(tool) - cost);
-            }
-            changes.add(change);
-        });
         return true;
     }
 }

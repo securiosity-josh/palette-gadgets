@@ -24,9 +24,4 @@ public record Change(BlockPos pos, Direction side, BlockState before, BlockState
     public Change fromStorage() {
         return new Change(pos, side, before, after, spent, gained, true);
     }
-
-    /** The same change, with what the player paid for it. */
-    public Change paidWith(ItemStack paid, boolean fromStorage) {
-        return new Change(pos, side, before, after, paid, gained, fromStorage);
-    }
 }

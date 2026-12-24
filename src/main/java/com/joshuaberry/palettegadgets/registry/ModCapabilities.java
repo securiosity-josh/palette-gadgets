@@ -11,7 +11,7 @@ public final class ModCapabilities {
 
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> GadgetEnergy.storage(stack),
-                ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET, ModItems.POLAR_ARRAY_GADGET);
+                ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),
                 (generator, side) -> generator.energy());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),

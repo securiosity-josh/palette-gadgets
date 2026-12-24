@@ -19,27 +19,32 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * How many blocks a player has in carried storage. Many mods keep the contents only on the server, so the client can't look for
+ * How many blocks a player has in carried storage and the linked network. Many mods keep the contents only on the server, so the client can't look for
  * itself. The server tells it about the blocks the held gadget could use, or the preview would stop too early.
  */
 public final class StoredBlocks {
     private static final int TICKS_BETWEEN_CHECKS = 5;
     /** What each client was last told, so nothing is sent while nothing changes. Only used on the server. */
-    private static final Map<UUID, Map<ResourceLocation, Integer>> SENT = new HashMap<>();
+    private static final Map<UUID, StoredBlocksPayload> SENT = new HashMap<>();
     /** What the server last told us. Only used on the client. */
-    private static Map<ResourceLocation, Integer> received = Map.of();
+    private static StoredBlocksPayload received = new StoredBlocksPayload(Map.of(), NetworkLinks.Status.UNLINKED);
 
     private StoredBlocks() {}
 
     public static int count(Player player, ResourceLocation block) {
         return player.level().isClientSide
-                ? received.getOrDefault(block, 0)
+                ? received.counts().getOrDefault(block, 0)
                 : CarriedStorage.count(player, BuiltInRegistries.ITEM.get(block));
     }
 
+    /** Whether the held gadget can use its network. */
+    public static NetworkLinks.Status network(Player player) {
+        return player.level().isClientSide ? received.network() : NetworkLinks.of(player).status();
+    }
+
     /** Called on the client when the server sends new numbers. */
-    public static void receive(Map<ResourceLocation, Integer> counts) {
-        received = counts;
+    public static void receive(StoredBlocksPayload payload) {
+        received = payload;
     }
 
     /** Called once per server tick. */
@@ -67,8 +72,9 @@ public final class StoredBlocks {
                     counts.put(block, count);
                 }
             }
-            if (!counts.equals(SENT.put(player.getUUID(), counts))) {
-                PacketDistributor.sendToPlayer(player, new StoredBlocksPayload(counts));
+            StoredBlocksPayload now = new StoredBlocksPayload(counts, network(player));
+            if (!now.equals(SENT.put(player.getUUID(), now))) {
+                PacketDistributor.sendToPlayer(player, now);
             }
         }
     }

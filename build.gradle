@@ -35,6 +35,7 @@ sourceSets {
 }
 
 repositories {
+    mavenCentral() // hosts AE2
     maven {
         name = 'BlameJared' // hosts JEI
         url = 'https://maven.blamejared.com'
@@ -146,6 +147,14 @@ dependencies {
     // JEI, to look up recipes while testing. localRuntime rather than implementation, so the mod doesn't depend on it.
     if (project.jei_version) {
         localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    }
+
+    // AE2 is optional for players. compileOnly lets Ae2Network use its classes without shipping them, and localRuntime puts it in
+    // the test client. To see how the mod does without it: ./gradlew runGameTestServer -Prun_with_ae2=false
+    compileOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}") { transitive = false }
+    gametestCompileOnly("org.appliedenergistics:appliedenergistics2:${ae2_version}") { transitive = false }
+    if (project.run_with_ae2.toBoolean()) {
+        localRuntime "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     }
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository

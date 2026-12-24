@@ -6,9 +6,6 @@ import java.util.Optional;
 import com.joshuaberry.palettegadgets.undo.Change;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -16,9 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -96,37 +91,5 @@ public final class BlockPlacer {
         }
         ItemStack spent = !player.hasInfiniteMaterials() && stack.getCount() < held ? one : ItemStack.EMPTY;
         return Optional.of(new Change(target, hit.getDirection(), before, after, spent, List.of()));
-    }
-
-    /**
-     * Places a block exactly as given, instead of the way the player's click would turn it. Doors and tall plants are given by
-     * their lower half and get their upper one too. Doesn't use up any items.
-     *
-     * @return what changed, or empty if it can't go here or another mod protects the area
-     */
-    public static Optional<Change> placeState(ServerLevel level, Player player, BlockState planned, Direction side, BlockPos pos) {
-        boolean twoHigh = CopiedBlocks.isTwoHigh(planned);
-        if (!canPlaceAt(level, player, pos) || twoHigh && !canPlaceAt(level, player, pos.above())) {
-            return Optional.empty();
-        }
-        // Not all neighbours may be there yet. When they come, they connect this block to them. A door's lower half would vanish
-        // here, because its upper half is missing.
-        BlockState before = level.getBlockState(pos);
-        BlockState state = twoHigh ? planned : Block.updateFromNeighbourShapes(planned, level, pos);
-        if (state.isAir() || !state.canSurvive(level, pos) || !level.isUnobstructed(state, pos, CollisionContext.of(player))
-                || !BlockExchanger.swap(level, player, side, pos, before, state)) {
-            return Optional.empty();
-        }
-        if (twoHigh) {
-            BlockPos above = pos.above();
-            BlockState upper = CopiedBlocks.withWaterAt(CopiedBlocks.upperHalf(state), level, above);
-            if (!BlockExchanger.swap(level, player, side, above, level.getBlockState(above), upper)) {
-                level.setBlock(pos, before, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS); // protected, so take back the lower half
-                return Optional.empty();
-            }
-        }
-        player.awardStat(Stats.ITEM_USED.get(state.getBlock().asItem()));
-        level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, state));
-        return Optional.of(new Change(pos, side, before, state, ItemStack.EMPTY, List.of()));
     }
 }

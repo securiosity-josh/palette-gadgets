@@ -10,8 +10,8 @@ import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.palette.HotbarPalette;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
-import com.joshuaberry.palettegadgets.placement.CopiedBlocks;
 import com.joshuaberry.palettegadgets.placement.FoundBlock;
+import com.joshuaberry.palettegadgets.placement.NetworkLinks;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.core.BlockPos;
@@ -19,7 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The blocks a click is going to use, chosen before it starts. The client makes the same plan, to show it beforehand, so it
@@ -28,26 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * @param blocks   the chosen block for each position. Positions may be missing, if the blocks or power run out before then
  * @param anywhere whether to keep to this plan and take the blocks from anywhere. If not, the tool goes on with what it has when a
  *                 planned block is gone
- * @param states   exactly how each block should be placed. Empty if that follows from the click, as when placing by hand
  */
-public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere, Map<BlockPos, BlockState> states) {
-    BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
-        this(blocks, anywhere, Map.of());
-    }
-
-    /** For copying blocks exactly as they are, whichever way the player is looking. */
-    static BlockPlan copy(Map<BlockPos, BlockState> states) {
-        Map<BlockPos, ResourceLocation> blocks = new HashMap<>();
-        states.forEach((pos, state) -> blocks.put(pos, CopiedBlocks.itemId(state)));
-        return new BlockPlan(blocks, true, states);
-    }
-
-    /** How many items the block at this position takes. Always 1, except for copies of things like double slabs. */
-    private int amount(BlockPos pos) {
-        BlockState state = states.get(pos);
-        return state == null ? 1 : CopiedBlocks.cost(state);
-    }
-
+public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
     /** How many of a block are needed, and how many the player has. */
     public record Need(ResourceLocation block, int needed, int held) {}
 
@@ -151,13 +132,13 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
             }
             int held = held(player, tool);
             if (held < targets.size()) {
-                return Optional.of(Component.translatable("message.palettegadgets.needs_blocks", targets.size(), held));
+                return Optional.of(explain(player, tool, Component.translatable("message.palettegadgets.needs_blocks", targets.size(), held)));
             }
         }
         for (Need need : needs(player)) {
             if (need.held() < need.needed()) {
-                return Optional.of(Component.translatable("message.palettegadgets.needs_block",
-                        need.needed(), LockedPalette.nameOf(need.block()), need.held()));
+                return Optional.of(explain(player, tool, Component.translatable("message.palettegadgets.needs_block",
+                        need.needed(), LockedPalette.nameOf(need.block()), need.held())));
             }
         }
         long energy = (long) targets.size() * ((PaletteGadgetItem) tool.getItem()).action(tool).energyPerBlock();
@@ -166,10 +147,16 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
                 : Optional.empty();
     }
 
+    /** Says so if the network is why there are too few. It never is when mixing the hotbar, which only uses that. */
+    private static Component explain(Player player, ItemStack tool, Component message) {
+        boolean usesNetwork = !((PaletteGadgetItem) tool.getItem()).blocksFromAnywhere(tool).isEmpty();
+        return usesNetwork ? NetworkLinks.explain(player, message) : message;
+    }
+
     /** What this takes, most used first. */
     public List<Need> needs(Player player) {
         Map<ResourceLocation, Integer> needed = new HashMap<>();
-        blocks.forEach((pos, block) -> needed.merge(block, amount(pos), Integer::sum));
+        blocks.values().forEach(block -> needed.merge(block, 1, Integer::sum));
         return needed.entrySet().stream()
                 .map(entry -> new Need(entry.getKey(), entry.getValue(), FoundBlock.count(player, entry.getKey())))
                 // By name when equal, so the list doesn't jump around.

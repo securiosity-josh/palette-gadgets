@@ -79,7 +79,7 @@ public final class PaletteGadgetsClient {
         LocalPlayer player = Minecraft.getInstance().player;
         // Only the main hand: with the tool in the off hand, scrolling should still switch the item in the main one.
         if (player == null || player.isSpectator() || !player.isShiftKeyDown()
-                || !(player.getMainHandItem().getItem() instanceof PaletteGadgetItem gadget) || !gadget.mixesBlocks() || event.getScrollDeltaY() == 0) {
+                || !(player.getMainHandItem().getItem() instanceof PaletteGadgetItem) || event.getScrollDeltaY() == 0) {
             return;
         }
         event.setCanceled(true); // don't also switch hotbar slots
