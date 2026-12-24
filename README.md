@@ -11,6 +11,7 @@ Powered gadgets for texturing builds, for Minecraft 1.21.1 on NeoForge. Works wi
 | <img src="docs/images/texturiser.png" alt="" width="32"> | Texturiser Gadget | Swaps existing blocks for others | 4 quartz blocks, 3 emeralds, 2 lapis blocks |
 | <img src="docs/images/ring_gadget.png" alt="" width="32"> | Ring Gadget | Builds or swaps rings, discs and cylinders | 4 quartz blocks, 4 lapis, 1 emerald |
 | <img src="docs/images/gradient_gadget.png" alt="" width="32"> | Gradient Gadget | Fills or swaps a box with one palette fading into another | 4 emeralds, 3 quartz blocks, 2 lapis |
+| <img src="docs/images/polar_array_gadget.png" alt="" width="32"> | Polar Array Gadget | Copies part of a build and repeats it in a circle | 4 emeralds, 4 lapis, 1 quartz block |
 | | Coal Generator | Burns coal to charge the gadgets | 4 iron, 2 copper, 2 redstone, 1 furnace |
 
 ## The gadgets
@@ -22,7 +23,7 @@ Powered gadgets for texturing builds, for Minecraft 1.21.1 on NeoForge. Works wi
   more often: with 48 stone and 16 andesite, about 75% will be stone. Every block item in the hotbar counts, including
   torches and shulker boxes, so move those out first.
 - Each block costs FE: 100 to exchange, 50 to place. A full gadget holds 200,000. Creative mode uses no power or blocks.
-- On the [Ring Gadget](#ring-gadget) and [Gradient Gadget](#gradient-gadget), sneak + right-click sets their points instead.
+- On the [Ring Gadget](#ring-gadget), [Gradient Gadget](#gradient-gadget) and [Polar Array Gadget](#polar-array-gadget), sneak + right-click sets their points instead.
 - Changes ripple outward from where you click: up to a second for the Texturiser, longer for
   big rings and gradients. `buildTicksPerWidth` in the config file sets the speed of placing. Putting the gadget away stops it.
 - **Alt + Z** undoes your last click with any of the gadgets. See below.
@@ -36,7 +37,7 @@ Powered gadgets for texturing builds, for Minecraft 1.21.1 on NeoForge. Works wi
 <img src="docs/images/texturiser_menu.jpg" alt="The settings menu of the Texturiser, with a wheel showing the mix of blocks" width="60%">
 
 In the menu, left-click an option to go to the previous choice and right-click for the next. On the Texturiser
-the wheel shows your mix of blocks, on the Ring Gadget the ring from above, and on the Gradient Gadget an example of the fade. Options that do nothing right now are greyed out.
+the wheel shows your mix of blocks, on the Ring and Polar Array Gadgets the shape from above, and on the Gradient Gadget an example of the fade. Options that do nothing right now are greyed out.
 
 | Setting | What it does |
 | --- | --- |
@@ -81,7 +82,7 @@ pattern for a big build. High makes patches about 16 blocks wide, so one click m
 - Outside creative mode it only starts if you have enough blocks and power for the whole ring. With a locked pattern, that
   means enough of each block. Unlocked, it only counts your hotbar, as that is what it mixes.
 - One click changes at most 10,000 blocks, and 32 per tick, so big rings don't slow down a server. `shapeMaxBlocks` and
-  `shapeBlocksPerTick` in the config file change this, for the Gradient Gadget too. Putting the gadget away stops it; click again to do the rest.
+  `shapeBlocksPerTick` in the config file change this, for the Gradient and Polar Array Gadgets too. Putting the gadget away stops it; click again to do the rest.
 - You have to be within 32 blocks of the ring's edge.
 
 Rings match the "thick" style of pixel circle generators. Even when 1 thick, a ring never has blocks that only touch at their corners, so
@@ -125,13 +126,49 @@ only starts if you have everything. Blocks that are already right are skipped.
 A palette remembers the blocks in your hotbar and their amounts. Saving with a name that is taken replaces that palette, and **X** deletes the one whose
 name is in the box. A gadget holds up to 16. They are stored on the gadget, so another gadget doesn't have them.
 
+### Polar Array Gadget
+
+<img src="docs/images/polar_array.jpg" alt="A round tower with eight buttresses around it, seen from above" width="60%">
+
+*One buttress built by hand, and the other seven with one click. The diagonal ones are approximate.*
+
+1. **Sneak + right-click** two blocks to set opposite corners of the part to copy.
+2. **Sneak + right-click** the centre to repeat it around. This copies the blocks, as they are at that moment. If you change the original
+   later, set the centre again.
+3. Choose the number of copies with **Alt + V**, and check the preview.
+4. **Right-click** anywhere to build.
+
+| Setting | What it does |
+| --- | --- |
+| Action | Place: fills in where there is room. Exchange: swaps the blocks already there, and Fuzzy and Connected work as on the Ring Gadget |
+| Points | What sneak + right-click sets: the corners or the centre. It moves on to the centre by itself the first time |
+| Count original | On: the original is one of the copies, so 8 copies builds 7 more. Off: builds all of them |
+| Copies | 2 to 64, evenly spread over the circle |
+| Start | Turns the first copy clockwise, in steps of 5 degrees. Only used when the original doesn't count |
+| Radius snap | Pushes each copy in or out until it touches a round wall of this radius, without overlapping it. A Ring Gadget wall 25 wide has a radius of 12 |
+
+**Which copies are exact?** Quarter turns are perfect copies. At any other angle the blocks have to be rounded to the grid, so those copies are
+approximate, and the menu tells you how many there are. Gaps from the rounding are filled, so walls stay closed, and stairs and
+other blocks with a direction face the nearest of the four sides. For example, with 8 copies the 4 diagonal ones are approximate. They can take a
+few more or fewer blocks than the original. The preview shows exactly what you will get.
+
+- It takes the same blocks as the original from your inventory or storage you carry, and only starts if you have them all. It doesn't use
+  your hotbar's mix, so Random, Clumping and Pattern don't apply. To texture the copies, use the Texturiser on them afterwards.
+- **Left out:** blocks that store something, such as chests, furnaces, signs, beds, banners and most machines. That way nothing in them can be
+  copied. Also fluids, unbreakable blocks and blocks without an item. The chat lists what was left out.
+- Crops start again as seedlings, and water inside blocks isn't copied. Double slabs, candles, snow layers and the like cost as many items
+  as they contain.
+- Torches, doors and plants are placed where they have support. Exchange only swaps full building blocks, so it skips those.
+- Where copies overlap, the first one going clockwise wins, and the original is never changed if it counts.
+- You can copy up to 4,096 blocks, within 64 blocks of the centre. One click changes at most 10,000, and you have to be within 32 blocks of the copies.
+
 ### Preview
 
 Hold a gadget to see the blocks before you click. It shows the exact mix you will get, facing the right way, and stops where
 your blocks or power run out. Every click after that gives a new mix. After an exchange the preview stays away for two
 seconds, or until you look at another block, so you can see the result.
 
-Fences, walls and panes only connect to blocks that are already there. How solid the preview looks is `previewOpacity` in
+Fences, walls and panes only connect to blocks that are already there, except on the Polar Array Gadget. How solid the preview looks is `previewOpacity` in
 `config/palettegadgets-client.toml`.
 
 ### Undo
@@ -200,7 +237,7 @@ Pushing one makes GitHub build the mod and publish a release with the jar attach
 | --- | --- |
 | `item` | The gadgets. `PaletteGadgetItem` holds what they share; extend it to add another, or `AnchoredGadgetItem` if its shape is set with clicks. `GadgetAction` does the placing and exchanging |
 | `palette` | Choosing blocks: the picked block, weighted and clumped picking, locked patterns, saved palettes, blending two palettes, reading and refilling the hotbar |
-| `area` | Choosing positions: flat areas, rings and gradients |
+| `area` | Choosing positions: flat areas, rings, gradients and turned copies |
 | `placement` | Placing or exchanging a block so that claim mods, refunds and block rules work |
 | `energy` | The FE stored in a gadget |
 | `undo` | Remembering and reversing changes |
@@ -217,10 +254,10 @@ Pushing one makes GitHub build the mod and publish a release with the jar attach
 4. **Shell Gadget.** To do. Domes, spheres and bowls. Details [below](#to-do-shell-gadget).
 5. **Gradient Gadget.** Done. `Gradient` has the ramp, and `BlendedPicker` chooses the blocks. Saving palettes works on
    every gadget in `PaletteGadgetItem`, so another gadget only needs buttons for it.
-6. **Polar array.** Copy a region and repeat it N times around a centre. Quarter turns are exact; other angles need
-   rounding to the grid, with checks for gaps and overlaps. Blocks that face a direction must be rotated too.
+6. **Polar Array Gadget.** Done. `PolarCopy` has the turning and gap filling, `CopiedBlocks` decides what may be copied and what it
+   costs, and `PlannedLevel` works out how the blocks will connect before they are placed.
 7. **Ghost-block preview and undo for all gadgets.** Done. The client and server both make the same `BlockPlan`, using the
-   tool's `NEXT_ROLL` for the random picks, so the preview shows exactly what a click does. `GhostBlocks` draws it.
+   gadget's `NEXT_ROLL` for the random picks, so the preview shows exactly what a click does. `GhostBlocks` draws it.
 
 New gadgets that extend `PaletteGadgetItem` get undo automatically.
 

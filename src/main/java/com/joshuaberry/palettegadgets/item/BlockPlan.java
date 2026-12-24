@@ -10,6 +10,7 @@ import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
 import com.joshuaberry.palettegadgets.palette.HotbarPalette;
 import com.joshuaberry.palettegadgets.palette.LockedPalette;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
+import com.joshuaberry.palettegadgets.placement.CopiedBlocks;
 import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The blocks a click is going to use, chosen before it starts. The client makes the same plan, to show it beforehand, so it
@@ -26,8 +28,26 @@ import net.minecraft.world.item.ItemStack;
  * @param blocks   the chosen block for each position. Positions may be missing, if the blocks or power run out before then
  * @param anywhere whether to keep to this plan and take the blocks from anywhere. If not, the tool goes on with what it has when a
  *                 planned block is gone
+ * @param states   exactly how each block should be placed. Empty if that follows from the click, as when placing by hand
  */
-public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
+public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere, Map<BlockPos, BlockState> states) {
+    BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
+        this(blocks, anywhere, Map.of());
+    }
+
+    /** For copying blocks exactly as they are, whichever way the player is looking. */
+    static BlockPlan copy(Map<BlockPos, BlockState> states) {
+        Map<BlockPos, ResourceLocation> blocks = new HashMap<>();
+        states.forEach((pos, state) -> blocks.put(pos, CopiedBlocks.itemId(state)));
+        return new BlockPlan(blocks, true, states);
+    }
+
+    /** How many items the block at this position takes. Always 1, except for copies of things like double slabs. */
+    private int amount(BlockPos pos) {
+        BlockState state = states.get(pos);
+        return state == null ? 1 : CopiedBlocks.cost(state);
+    }
+
     /** How many of a block are needed, and how many the player has. */
     public record Need(ResourceLocation block, int needed, int held) {}
 
@@ -149,7 +169,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
     /** What this takes, most used first. */
     public List<Need> needs(Player player) {
         Map<ResourceLocation, Integer> needed = new HashMap<>();
-        blocks.values().forEach(block -> needed.merge(block, 1, Integer::sum));
+        blocks.forEach((pos, block) -> needed.merge(block, amount(pos), Integer::sum));
         return needed.entrySet().stream()
                 .map(entry -> new Need(entry.getKey(), entry.getValue(), FoundBlock.count(player, entry.getKey())))
                 // By name when equal, so the list doesn't jump around.

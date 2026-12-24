@@ -10,6 +10,7 @@ import com.joshuaberry.palettegadgets.placement.BlockPlacer;
 import com.joshuaberry.palettegadgets.undo.Change;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -43,6 +44,11 @@ public enum GadgetAction {
         @Override
         Optional<Change> apply(ServerLevel level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target) {
             return BlockPlacer.place(level, player, hand, block, hit, target);
+        }
+
+        @Override
+        Optional<Change> applyState(ServerLevel level, Player player, BlockState state, Direction side, BlockPos target) {
+            return BlockPlacer.placeState(level, player, state, side, target);
         }
 
         @Override
@@ -83,6 +89,11 @@ public enum GadgetAction {
         }
 
         @Override
+        Optional<Change> applyState(ServerLevel level, Player player, BlockState state, Direction side, BlockPos target) {
+            return BlockExchanger.exchangeState(level, player, state, side, target);
+        }
+
+        @Override
         Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target) {
             return BlockExchanger.stateAfter(level, player, hand, block, hit, target);
         }
@@ -106,6 +117,9 @@ public enum GadgetAction {
 
     /** Uses one block on one target. Returns what changed, or empty if it didn't work. */
     abstract Optional<Change> apply(ServerLevel level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target);
+
+    /** Puts this exact block on one target. Doesn't take the item for it, which is up to the caller. */
+    abstract Optional<Change> applyState(ServerLevel level, Player player, BlockState state, Direction side, BlockPos target);
 
     /** What {@link #apply} would put there, without doing it, or empty if it wouldn't work. Also works on the client. */
     abstract Optional<BlockState> stateAfter(Level level, Player player, InteractionHand hand, ItemStack block, BlockHitResult hit, BlockPos target);

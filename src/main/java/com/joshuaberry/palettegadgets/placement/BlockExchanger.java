@@ -109,17 +109,11 @@ public final class BlockExchanger {
         BlockState oldState = level.getBlockState(pos);
         BlockState newState = after.get();
 
-        // Claim mods listen for breaking and placing separately, so ask about both. This is the breaking half.
-        if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, oldState, player)).isCanceled()) {
+        Optional<List<ItemStack>> replaced = replace(level, player, clicked.getDirection(), pos, oldState, newState);
+        if (replaced.isEmpty()) {
             return Optional.empty();
         }
-        // Work out the drops while the old block is still there.
-        List<ItemStack> drops = player.hasInfiniteMaterials() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
-                ? List.of()
-                : Block.getDrops(oldState, level, pos, null, player, new ItemStack(Items.NETHERITE_PICKAXE));
-        if (!swap(level, player, clicked.getDirection(), pos, oldState, newState)) {
-            return Optional.empty();
-        }
+        List<ItemStack> drops = replaced.get();
 
         newState.getBlock().setPlacedBy(level, pos, newState, player, stack);
         level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(player, newState));
@@ -131,6 +125,40 @@ public final class BlockExchanger {
         player.awardStat(Stats.ITEM_USED.get(item));
         drops.forEach(drop -> giveDrop(player, drop));
         return Optional.of(new Change(pos, clicked.getDirection(), oldState, newState, spent, gained));
+    }
+
+    /**
+     * Swaps a block for exactly this one, keeping nothing of the old block's direction. Gives the player the drops, but doesn't use
+     * up any items.
+     *
+     * @return what changed, or empty if it can't go here or another mod protects the area
+     */
+    public static Optional<Change> exchangeState(ServerLevel level, Player player, BlockState planned, Direction side, BlockPos pos) {
+        BlockState oldState = level.getBlockState(pos);
+        BlockState newState = Block.updateFromNeighbourShapes(planned, level, pos);
+        if (newState == oldState || !canExchangeAt(level, player, pos, true) || !fits(level, player, pos, newState)) {
+            return Optional.empty();
+        }
+        return replace(level, player, side, pos, oldState, newState).map(drops -> {
+            level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(player, newState));
+            player.awardStat(Stats.ITEM_USED.get(newState.getBlock().asItem()));
+            List<ItemStack> gained = drops.stream().map(ItemStack::copy).toList();
+            drops.forEach(drop -> giveDrop(player, drop));
+            return new Change(pos, side, oldState, newState, ItemStack.EMPTY, gained);
+        });
+    }
+
+    /** Changes the block if other mods allow it. Returns what the old one drops, which the player hasn't been given yet. */
+    private static Optional<List<ItemStack>> replace(ServerLevel level, Player player, Direction side, BlockPos pos, BlockState oldState, BlockState newState) {
+        // Claim mods listen for breaking and placing separately, so ask about both. This is the breaking half.
+        if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, oldState, player)).isCanceled()) {
+            return Optional.empty();
+        }
+        // Work out the drops while the old block is still there.
+        List<ItemStack> drops = player.hasInfiniteMaterials() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
+                ? List.of()
+                : Block.getDrops(oldState, level, pos, null, player, new ItemStack(Items.NETHERITE_PICKAXE));
+        return swap(level, player, side, pos, oldState, newState) ? Optional.of(drops) : Optional.empty();
     }
 
     /** Puts back what was there before a change, asking other mods first. Doesn't touch the player's items. */
@@ -161,10 +189,13 @@ public final class BlockExchanger {
         }
         // Lets blocks such as fences and stairs connect to their neighbours.
         state = Block.updateFromNeighbourShapes(state, level, pos);
-        boolean fits = isBuildingBlock(level, pos, state)
+        return fits(level, player, pos, state) ? state : null;
+    }
+
+    private static boolean fits(Level level, Player player, BlockPos pos, BlockState state) {
+        return isBuildingBlock(level, pos, state)
                 && state.canSurvive(level, pos)
                 && level.isUnobstructed(state, pos, CollisionContext.of(player));
-        return fits ? state : null;
     }
 
     private static <T extends Comparable<T>> BlockState copyProperty(BlockState from, BlockState to, Property<T> property) {
@@ -180,7 +211,7 @@ public final class BlockExchanger {
      * side effects of a block change (updating clients, redstone and neighbours), so it can be undone without a trace.
      * NeoForge does the same around normal block placement, in CommonHooks.onPlaceItemIntoWorld.
      */
-    private static boolean swap(ServerLevel level, Player player, Direction side, BlockPos pos, BlockState oldState, BlockState newState) {
+    static boolean swap(ServerLevel level, Player player, Direction side, BlockPos pos, BlockState oldState, BlockState newState) {
         boolean wasCapturing = level.captureBlockSnapshots;
         int alreadyCaptured = level.capturedBlockSnapshots.size();
         try {

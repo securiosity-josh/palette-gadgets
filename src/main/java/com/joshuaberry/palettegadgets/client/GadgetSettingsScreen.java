@@ -1,6 +1,7 @@
 package com.joshuaberry.palettegadgets.client;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -11,10 +12,15 @@ import com.joshuaberry.palettegadgets.area.FadeDirection;
 import com.joshuaberry.palettegadgets.area.Gradient;
 import com.joshuaberry.palettegadgets.area.RingShape;
 import com.joshuaberry.palettegadgets.energy.GadgetEnergy;
+import com.joshuaberry.palettegadgets.item.AnchoredGadgetItem;
+import com.joshuaberry.palettegadgets.item.ArrayLayout;
+import com.joshuaberry.palettegadgets.item.ArraySettings;
+import com.joshuaberry.palettegadgets.item.CapturedRegion;
 import com.joshuaberry.palettegadgets.item.GadgetSettings;
 import com.joshuaberry.palettegadgets.item.GradientGadgetItem;
 import com.joshuaberry.palettegadgets.item.GradientSettings;
 import com.joshuaberry.palettegadgets.item.PaletteGadgetItem;
+import com.joshuaberry.palettegadgets.item.PolarArrayGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingGadgetItem;
 import com.joshuaberry.palettegadgets.item.RingSettings;
 import com.joshuaberry.palettegadgets.network.EditPalettePayload;
@@ -38,6 +44,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -46,8 +53,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * The menu for changing a held tool's settings. Each change is sent to the server straight away.
  *
  * <p>The layout is inspired by Building Gadgets: a wheel in the middle with icon buttons on both sides. On the
- * Texturiser Gadget the wheel shows the mix of blocks, on the Ring Gadget the ring from above, and on the Gradient Gadget an example
- * of the fade.
+ * Texturiser Gadget the wheel shows the mix of blocks, on the Ring Gadget the ring from above, on the Polar Array Gadget all
+ * the copies from above, and on the Gradient Gadget an example of the fade.
  */
 public class GadgetSettingsScreen extends Screen {
     private static final int SLIDER_WIDTH = 140;
@@ -59,6 +66,7 @@ public class GadgetSettingsScreen extends Screen {
     private final PaletteGadgetItem item;
     private final boolean rings;
     private final boolean gradients;
+    private final boolean arrays;
     private GadgetSettings settings;
     private int centerX;
     private int centerY;
@@ -69,13 +77,19 @@ public class GadgetSettingsScreen extends Screen {
     private OptionButton<Boolean> fuzzy;
     private OptionButton<Boolean> connected;
 
-    // Only on the Gradient Gadget.
+    // Only on the Polar Array Gadget.
+    private NumberSlider startAngle;
+    private NumberSlider wallRadius;
+
+    // Only on the Gradient Gadget, except for the points.
     private OptionButton<Boolean> points;
     private PaletteButton paletteA;
     private PaletteButton paletteB;
     private EditBox paletteName;
     private Button deletePalette;
     private SavedPalettes saved;
+    private ArrayLayout drawnLayout;
+    private TopView drawing;
     private final int[][] exampleColors = new int[EXAMPLE_SIZE][EXAMPLE_SIZE];
 
     public GadgetSettingsScreen(ItemStack tool) {
@@ -84,6 +98,7 @@ public class GadgetSettingsScreen extends Screen {
         this.item = (PaletteGadgetItem) tool.getItem();
         this.rings = item instanceof RingGadgetItem;
         this.gradients = item instanceof GradientGadgetItem;
+        this.arrays = item instanceof PolarArrayGadgetItem;
         this.saved = tool.getOrDefault(ModDataComponents.SAVED_PALETTES, SavedPalettes.EMPTY);
     }
 
@@ -97,6 +112,8 @@ public class GadgetSettingsScreen extends Screen {
             addRingSliders();
         } else if (gradients) {
             addPaletteControls();
+        } else if (arrays) {
+            addArraySliders();
         } else {
             addRenderableWidget(new NumberSlider(centerX - SLIDER_WIDTH / 2, centerY + 75, SLIDER_WIDTH, 16,
                     1, GadgetSettings.MAX_AREA, 1, settings.area(), "screen.palettegadgets.area", size -> change(settings.withArea(size))));
@@ -107,6 +124,8 @@ public class GadgetSettingsScreen extends Screen {
         int top = centerY - BUTTON_SPACING - IconButton.SIZE / 2;
         if (gradients) {
             addGradientButtons(left, top - BUTTON_SPACING / 2);
+        } else if (arrays) {
+            addArrayButtons(left, top);
         } else {
             if (rings) {
                 top -= BUTTON_SPACING / 2;
@@ -174,6 +193,36 @@ public class GadgetSettingsScreen extends Screen {
                 value -> change(settings.withClumping(value))));
     }
 
+    private void addArrayButtons(int left, int top) {
+        addRenderableWidget(actionButton(left, top, settings.array().exchange(),
+                exchange -> settings.withArray(settings.array().withExchange(exchange))));
+        points = addRenderableWidget(new OptionButton<>(left, top + BUTTON_SPACING, false,
+                Component.translatable("screen.palettegadgets.points"), List.of(false, true), settings.array().setCenter(), center -> {
+                    String name = center ? "center" : "area";
+                    return new OptionButton.Look("points_" + name, Component.translatable("screen.palettegadgets.points." + name),
+                            Component.translatable("screen.palettegadgets.points.array." + name + ".tooltip"));
+                }, center -> change(settings.withArray(settings.array().withSetCenter(center)))));
+        addRenderableWidget(toggle(left, top + 2 * BUTTON_SPACING, "original", settings.array().originalCounts(),
+                (all, counts) -> all.withArray(all.array().withOriginalCounts(counts))));
+    }
+
+    private void addArraySliders() {
+        int sliderWidth = 96;
+        int y = centerY + 75;
+        ArraySettings array = settings.array();
+        addRenderableWidget(new NumberSlider(centerX - sliderWidth * 3 / 2 - 4, y, sliderWidth, 16,
+                ArraySettings.MIN_COPIES, ArraySettings.MAX_COPIES, 1, array.copies(), "screen.palettegadgets.copies",
+                copies -> change(settings.withArray(settings.array().withCopies(copies)))));
+        startAngle = addRenderableWidget(new NumberSlider(centerX - sliderWidth / 2, y, sliderWidth, 16,
+                0, 355, 5, array.startAngle(), "screen.palettegadgets.start_angle",
+                angle -> change(settings.withArray(settings.array().withStartAngle(angle)))));
+        startAngle.setTooltip(Tooltip.create(Component.translatable("screen.palettegadgets.start_angle.tooltip")));
+        wallRadius = addRenderableWidget(new NumberSlider(centerX + sliderWidth / 2 + 4, y, sliderWidth, 16,
+                0, ArraySettings.MAX_WALL_RADIUS, 1, array.wallRadius(), "screen.palettegadgets.wall_radius",
+                radius -> change(settings.withArray(settings.array().withWallRadius(radius)))));
+        wallRadius.setTooltip(Tooltip.create(Component.translatable("screen.palettegadgets.wall_radius.tooltip")));
+    }
+
     /** The blend width between the blocks of both palettes, and below it a row to choose and save palettes. */
     private void addPaletteControls() {
         addRenderableWidget(new NumberSlider(centerX - 60, centerY + 75, 120, 16, 0, 100, 5, settings.gradient().blendWidth(),
@@ -237,7 +286,7 @@ public class GadgetSettingsScreen extends Screen {
     private OptionButton<Boolean> toggle(int x, int y, String name, boolean value, BiFunction<GadgetSettings, Boolean, GadgetSettings> with) {
         String key = "screen.palettegadgets." + name;
         // Connected means something slightly different on some tools.
-        String variant = (rings || gradients) && name.equals("connected") ? ".ring" : "";
+        String variant = item instanceof AnchoredGadgetItem && name.equals("connected") ? ".ring" : "";
         return new OptionButton<>(x, y, x > centerX, Component.translatable(key), List.of(false, true), value,
                 on -> look(name, variant, on), on -> change(with.apply(settings, on)));
     }
@@ -263,6 +312,14 @@ public class GadgetSettingsScreen extends Screen {
             paletteB.show(gradient.paletteB());
             deletePalette.active = saved.names().contains(SavedPalettes.cleanName(paletteName.getValue()));
             updateExample();
+            return;
+        }
+        if (arrays) {
+            ArraySettings array = settings.array();
+            fuzzy.active = connected.active = array.exchange();
+            startAngle.active = !array.originalCounts(); // the original is where it starts
+            wallRadius.setLabel(array.wallRadius() == 0 ? "screen.palettegadgets.wall_radius.off" : "screen.palettegadgets.wall_radius");
+            points.show(array.setCenter());
             return;
         }
         if (rings) {
@@ -322,6 +379,12 @@ public class GadgetSettingsScreen extends Screen {
             ShapePreview.drawText(graphics, centerX, centerY + 63);
             return;
         }
+        if (arrays) {
+            drawArray(graphics, tool);
+            ShapePreview.drawText(graphics, centerX, centerY + 63);
+            drawApproximateWarning(graphics);
+            return;
+        }
         LockedPalette blocks = blocksInUse(tool);
         if (rings) {
             drawRing(graphics);
@@ -348,6 +411,45 @@ public class GadgetSettingsScreen extends Screen {
                             isCenter ? 0xFFFFD060 : settings.ring().exchange() ? 0xFFF2AE30 : 0xFF62E07F);
                 }
             }
+        }
+    }
+
+    /** All copies from above, turning like the hand of a clock, with north at the top. The original is white. */
+    private void drawArray(GuiGraphics graphics, ItemStack tool) {
+        Wheel.drawSlice(graphics, centerX, centerY, 0, 1, 0, Wheel.OUTER, 0xC0202228);
+        ArraySettings array = settings.array();
+        int color = array.exchange() ? 0xFFF2AE30 : 0xFF62E07F;
+        CapturedRegion source = tool.get(ModDataComponents.ARRAY_SOURCE);
+        Optional<BlockPos> center = RingGadgetItem.center(minecraft.level, tool);
+        ArrayLayout layout = PolarArrayGadgetItem.layout(minecraft.level, tool).orElse(null);
+        if (source == null || center.isEmpty() || layout == null) { // nothing to copy yet, so only show the angles
+            for (int i = 0; i < array.copies(); i++) {
+                double turn = (double) i / array.copies() + array.turn() / 360.0;
+                int x = (int) Math.round(centerX + Wheel.x(turn, Wheel.OUTER - 14));
+                int y = (int) Math.round(centerY + Wheel.y(turn, Wheel.OUTER - 14));
+                graphics.fill(x - 2, y - 2, x + 2, y + 2, i == 0 && array.originalCounts() ? 0xFFFFFFFF : color);
+            }
+            graphics.fill(centerX - 2, centerY - 2, centerX + 2, centerY + 2, 0xFFFFD060);
+            return;
+        }
+        if (layout != drawnLayout) {
+            drawnLayout = layout;
+            drawing = new TopView(source.blocks().keySet(), layout.blocks().keySet(), center.get(), Wheel.OUTER - 5);
+        }
+        drawing.draw(graphics, centerX, centerY, color);
+    }
+
+    private void drawApproximateWarning(GuiGraphics graphics) {
+        int approximate = settings.array().approximate();
+        if (approximate == 0) {
+            graphics.drawCenteredString(font, Component.translatable("screen.palettegadgets.array.exact"), centerX, centerY + 97, 0xA0A0A0);
+            return;
+        }
+        int y = centerY + 97;
+        for (FormattedCharSequence line : font.split(Component.translatable("screen.palettegadgets.array.approximate",
+                approximate, settings.array().built()), 300)) {
+            graphics.drawCenteredString(font, line, centerX, y, 0xFFD060);
+            y += 10;
         }
     }
 

@@ -1,6 +1,8 @@
 package com.joshuaberry.palettegadgets.registry;
 
 import com.joshuaberry.palettegadgets.PaletteGadgets;
+import com.joshuaberry.palettegadgets.item.ArraySettings;
+import com.joshuaberry.palettegadgets.item.CapturedRegion;
 import com.joshuaberry.palettegadgets.item.GadgetSettings;
 import com.joshuaberry.palettegadgets.item.GradientPoints;
 import com.joshuaberry.palettegadgets.item.GradientSettings;
@@ -80,6 +82,17 @@ public final class ModDataComponents {
             COMPONENTS.registerComponentType("saved_palettes", builder -> builder
                     .persistent(SavedPalettes.CODEC)
                     .networkSynchronized(SavedPalettes.STREAM_CODEC));
+
+    /** Settings of the Polar Array Gadget. Its corners are in GRADIENT_POINTS and its center in RING_CENTER. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ArraySettings>> ARRAY =
+            COMPONENTS.registerComponentType("array", builder -> builder
+                    .persistent(ArraySettings.CODEC)
+                    .networkSynchronized(ArraySettings.STREAM_CODEC));
+    /** The blocks the Polar Array Gadget copies. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CapturedRegion>> ARRAY_SOURCE =
+            COMPONENTS.registerComponentType("array_source", builder -> builder
+                    .persistent(CapturedRegion.CODEC)
+                    .networkSynchronized(CapturedRegion.STREAM_CODEC));
 
     /** The FE stored in a tool. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ENERGY =

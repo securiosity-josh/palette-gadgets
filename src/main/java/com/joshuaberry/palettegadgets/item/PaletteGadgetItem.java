@@ -18,6 +18,7 @@ import com.joshuaberry.palettegadgets.palette.SavedPalettes;
 import com.joshuaberry.palettegadgets.palette.SelectedBlock;
 import com.joshuaberry.palettegadgets.palette.WeightedEntry;
 import com.joshuaberry.palettegadgets.palette.WeightedPicker;
+import com.joshuaberry.palettegadgets.placement.CopiedBlocks;
 import com.joshuaberry.palettegadgets.placement.FoundBlock;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
@@ -219,6 +220,11 @@ public abstract class PaletteGadgetItem extends Item {
                 action.stateAfter(player.level(), player, hand, stackOf(block), hit, pos).isPresent());
     }
 
+    /** Whether it uses the hotbar's mix or a picked block. If not, those settings do nothing. */
+    public boolean mixesBlocks() {
+        return true;
+    }
+
     /** What a click would leave at each of these targets. Positions that wouldn't change are left out. */
     public Map<BlockPos, BlockState> previewBlocks(Player player, InteractionHand hand, ItemStack tool, List<BlockPos> targets) {
         BlockHitResult hit = adjustHit(player.level(), player, hand, tool, aim(player, tool));
@@ -227,6 +233,15 @@ public abstract class PaletteGadgetItem extends Item {
 
     /** The same, for a plan that has already been made. */
     public Map<BlockPos, BlockState> previewBlocks(Player player, InteractionHand hand, ItemStack tool, BlockPlan plan) {
+        if (!plan.states().isEmpty()) {
+            Map<BlockPos, BlockState> copied = new HashMap<>(plan.states());
+            plan.states().forEach((pos, state) -> {
+                if (CopiedBlocks.isTwoHigh(state)) {
+                    copied.put(pos.above(), CopiedBlocks.withWaterAt(CopiedBlocks.upperHalf(state), player.level(), pos.above()));
+                }
+            });
+            return copied;
+        }
         BlockHitResult hit = adjustHit(player.level(), player, hand, tool, aim(player, tool));
         GadgetAction action = action(tool);
         Map<ResourceLocation, ItemStack> stacks = new HashMap<>();
@@ -374,6 +389,8 @@ public abstract class PaletteGadgetItem extends Item {
         tool.set(ModDataComponents.FLUIDS, settings.fluids());
         if (tool.getItem() instanceof RingGadgetItem) {
             tool.set(ModDataComponents.RING, settings.ring());
+        } else if (tool.getItem() instanceof PolarArrayGadgetItem) {
+            tool.set(ModDataComponents.ARRAY, settings.array());
         } else if (tool.getItem() instanceof GradientGadgetItem) {
             tool.set(ModDataComponents.GRADIENT, settings.gradient());
         }
@@ -402,11 +419,13 @@ public abstract class PaletteGadgetItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(powerText(stack).copy().withStyle(ChatFormatting.AQUA));
         ResourceLocation selected = stack.get(ModDataComponents.SELECTED_BLOCK);
-        if (selected != null && !GadgetSettings.of(stack).random()) {
+        if (selected != null && mixesBlocks() && !GadgetSettings.of(stack).random()) {
             lines.add(Component.translatable("tooltip.palettegadgets.selected", LockedPalette.nameOf(selected)).withStyle(ChatFormatting.GOLD));
         }
-        lines.add(Component.translatable("tooltip.palettegadgets.clumping", GadgetSettings.of(stack).clumping().displayName())
-                .withStyle(ChatFormatting.GRAY));
+        if (mixesBlocks()) {
+            lines.add(Component.translatable("tooltip.palettegadgets.clumping", GadgetSettings.of(stack).clumping().displayName())
+                    .withStyle(ChatFormatting.GRAY));
+        }
         addDetails(stack, lines);
         lines.add(pickHint().copy().withStyle(ChatFormatting.GRAY));
         // Component.keybind shows whichever key the player has set.

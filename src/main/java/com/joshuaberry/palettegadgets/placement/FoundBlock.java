@@ -38,6 +38,29 @@ public record FoundBlock(ItemStack stack, IItemHandler storage, int slot) {
                 .or(() -> find(inventory, item.get(), 0, Inventory.getSelectionSize()));
     }
 
+    /** @param fromStorage whether any of the items came out of storage */
+    public record Payment(ItemStack items, boolean fromStorage) {}
+
+    /** Uses up this many of a block. The caller has to check that there are enough, with {@link #count}. */
+    public static Payment take(Player player, ResourceLocation block, int amount) {
+        ItemStack taken = ItemStack.EMPTY;
+        boolean fromStorage = false;
+        for (int i = 0; i < amount; i++) {
+            Optional<FoundBlock> found = anywhere(player, block);
+            if (found.isEmpty()) {
+                break;
+            }
+            if (taken.isEmpty()) {
+                taken = found.get().stack.copyWithCount(1);
+            } else {
+                taken.grow(1);
+            }
+            found.get().stack.shrink(1);
+            fromStorage |= found.get().storage != null;
+        }
+        return new Payment(taken, fromStorage);
+    }
+
     /** Whether {@link #anywhere} would find something. Works on both sides and changes nothing. */
     public static boolean isAvailable(Player player, ResourceLocation block) {
         return itemOf(block).isPresent() && (player.hasInfiniteMaterials() || count(player, block) > 0);

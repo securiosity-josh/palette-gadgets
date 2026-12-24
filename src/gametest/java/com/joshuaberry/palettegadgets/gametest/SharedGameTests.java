@@ -218,7 +218,7 @@ public final class SharedGameTests {
         CreativeModeTab tab = ModCreativeTabs.MAIN.get();
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(
                 helper.getLevel().enabledFeatures(), false, helper.getLevel().registryAccess()));
-        for (var gadget : List.of(ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET)) {
+        for (var gadget : List.of(ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET, ModItems.POLAR_ARRAY_GADGET)) {
             helper.assertTrue(tab.contains(gadget.toStack()), "Not in the creative tab: " + gadget.getId());
         }
         helper.assertTrue(tab.contains(new ItemStack(ModItems.COAL_GENERATOR.get())) == GeneratorSwitch.isEnabled(),
@@ -228,7 +228,7 @@ public final class SharedGameTests {
 
     @GameTest(template = "empty")
     public static void recipesAreLoaded(GameTestHelper helper) {
-        for (String name : List.of("texturiser_gadget", "ring_gadget", "gradient_gadget", "coal_generator")) {
+        for (String name : List.of("texturiser_gadget", "ring_gadget", "gradient_gadget", "polar_array_gadget", "coal_generator")) {
             // The generator depends on the config and which mods are installed.
             boolean expected = !name.equals("coal_generator") || GeneratorSwitch.isEnabled();
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(PaletteGadgets.MOD_ID, name);
