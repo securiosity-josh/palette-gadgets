@@ -18,7 +18,6 @@ import com.joshuaberry.palettegadgets.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -29,15 +28,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Clumping inside the game. The proportions are checked in ClumpedPickerTest, which can use far more blocks. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ClumpingGameTests {
     /** Two clicks side by side, following the hotbar and then with a locked pattern. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void separateClicksJoinUp(GameTestHelper helper) {
         check(helper, false);
         check(helper, true);
@@ -67,13 +62,12 @@ public final class ClumpingGameTests {
         }
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void clumpingSurvivesSaving(GameTestHelper helper) {
         ItemStack tool = ModItems.TEXTURISER_GADGET.toStack();
         helper.assertTrue(GadgetSettings.of(tool).clumping() == Clumping.OFF, "Should be off by default");
         tool.set(ModDataComponents.CLUMPING, Clumping.HIGH);
-        var registries = helper.getLevel().registryAccess();
-        ItemStack loaded = ItemStack.parse(registries, tool.save(registries)).orElse(ItemStack.EMPTY);
+        ItemStack loaded = TestItems.saveAndLoad(helper, tool);
         helper.assertTrue(GadgetSettings.of(loaded).clumping() == Clumping.HIGH, "Got " + loaded);
         helper.succeed();
     }

@@ -11,7 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +27,7 @@ public record SwapEffectPayload(boolean placed, List<Swap> swaps) implements Cus
     private static final double VISIBLE_DISTANCE = 96;
 
     public static final Type<SwapEffectPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(PaletteGadgets.MOD_ID, "swap_effect"));
+            new Type<>(Identifier.fromNamespaceAndPath(PaletteGadgets.MOD_ID, "swap_effect"));
 
     /** @param shown the block to animate: the new one if it was placed, otherwise the old one */
     public record Swap(BlockPos pos, Direction side, BlockState shown) {

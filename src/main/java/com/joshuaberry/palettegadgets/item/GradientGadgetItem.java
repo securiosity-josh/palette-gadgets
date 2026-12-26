@@ -21,7 +21,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -52,8 +52,8 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
 
     /** Everything needed to choose blocks, looked up once instead of for every position. */
     private record Fill(Gradient gradient, LockedPalette first, LockedPalette second, Clumping clumping) {
-        Optional<ResourceLocation> at(BlockPos pos) {
-            return BlendedPicker.pick(first.entries(), second.entries(), gradient.chanceOfSecond(pos), ResourceLocation::toString, pos, clumping);
+        Optional<Identifier> at(BlockPos pos) {
+            return BlendedPicker.pick(first.entries(), second.entries(), gradient.chanceOfSecond(pos), Identifier::toString, pos, clumping);
         }
     }
 
@@ -84,7 +84,7 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
             message = changed.end().isPresent() ? "end_set" : "start_set";
         }
         tool.set(ModDataComponents.GRADIENT_POINTS, changed);
-        player.displayClientMessage(Component.translatable("message.palettegadgets.gradient." + message, pos.toShortString()), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.gradient." + message, pos.toShortString()));
         return true;
     }
 
@@ -161,10 +161,10 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
     }
 
     @Override
-    public Set<ResourceLocation> blocksFromAnywhere(ItemStack tool) {
+    public Set<Identifier> blocksFromAnywhere(ItemStack tool) {
         GradientSettings settings = GadgetSettings.of(tool).gradient();
         SavedPalettes saved = tool.getOrDefault(ModDataComponents.SAVED_PALETTES, SavedPalettes.EMPTY);
-        Set<ResourceLocation> blocks = new HashSet<>();
+        Set<Identifier> blocks = new HashSet<>();
         saved.find(settings.paletteA()).ifPresent(palette -> blocks.addAll(palette.blocks()));
         saved.find(settings.paletteB()).ifPresent(palette -> blocks.addAll(palette.blocks()));
         return blocks;
@@ -173,7 +173,7 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
     /** Always chosen beforehand, in creative mode too, because the blocks don't come from the hotbar's mix. */
     @Override
     BlockPlan plan(Player player, InteractionHand hand, ItemStack tool, BlockHitResult hit, List<BlockPos> targets) {
-        Map<BlockPos, ResourceLocation> blocks = new HashMap<>();
+        Map<BlockPos, Identifier> blocks = new HashMap<>();
         fill(player.level(), tool).ifPresent(fill -> targets.forEach(pos -> fill.at(pos).ifPresent(block -> blocks.put(pos, block))));
         return new BlockPlan(blocks, true);
     }
@@ -194,9 +194,9 @@ public class GradientGadgetItem extends AnchoredGadgetItem {
 
     @Override
     protected void onNoTargets(Player player, ItemStack tool) {
-        player.displayClientMessage(Component.translatable(action(tool) == GadgetAction.EXCHANGE
+        player.sendOverlayMessage(Component.translatable(action(tool) == GadgetAction.EXCHANGE
                 ? nothingToSwap(tool)
-                : "message.palettegadgets.gradient.nothing_to_build"), true);
+                : "message.palettegadgets.gradient.nothing_to_build"));
     }
 
     @Override

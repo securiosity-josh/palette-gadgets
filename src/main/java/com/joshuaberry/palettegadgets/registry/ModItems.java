@@ -6,7 +6,6 @@ import com.joshuaberry.palettegadgets.item.RingGadgetItem;
 import com.joshuaberry.palettegadgets.item.TexturiserGadgetItem;
 
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -19,11 +18,11 @@ public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(PaletteGadgets.MOD_ID);
 
     public static final DeferredItem<TexturiserGadgetItem> TEXTURISER_GADGET =
-            ITEMS.registerItem("texturiser_gadget", TexturiserGadgetItem::new, new Item.Properties().stacksTo(1));
+            ITEMS.registerItem("texturiser_gadget", TexturiserGadgetItem::new, properties -> properties.stacksTo(1));
     public static final DeferredItem<RingGadgetItem> RING_GADGET =
-            ITEMS.registerItem("ring_gadget", RingGadgetItem::new, new Item.Properties().stacksTo(1));
+            ITEMS.registerItem("ring_gadget", RingGadgetItem::new, properties -> properties.stacksTo(1));
     public static final DeferredItem<GradientGadgetItem> GRADIENT_GADGET =
-            ITEMS.registerItem("gradient_gadget", GradientGadgetItem::new, new Item.Properties().stacksTo(1));
+            ITEMS.registerItem("gradient_gadget", GradientGadgetItem::new, properties -> properties.stacksTo(1));
     public static final DeferredItem<BlockItem> COAL_GENERATOR = ITEMS.registerSimpleBlockItem(ModBlocks.COAL_GENERATOR);
 
     static {

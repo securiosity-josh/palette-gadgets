@@ -10,11 +10,11 @@ public final class ModCapabilities {
     private ModCapabilities() {}
 
     public static void register(RegisterCapabilitiesEvent event) {
-        event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> GadgetEnergy.storage(stack),
+        event.registerItem(Capabilities.Energy.ITEM, (stack, access) -> GadgetEnergy.storage(access),
                 ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET);
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),
                 (generator, side) -> generator.energy());
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),
+        event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlocks.COAL_GENERATOR_ENTITY.get(),
                 (generator, side) -> generator.fuelInput());
     }
 }

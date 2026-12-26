@@ -7,15 +7,9 @@
     "QEQ"
   ],
   "key": {
-    "Q": {
-      "item": "minecraft:quartz_block"
-    },
-    "E": {
-      "tag": "c:gems/emerald"
-    },
-    "L": {
-      "tag": "c:storage_blocks/lapis"
-    }
+    "Q": "minecraft:quartz_block",
+    "E": "#c:gems/emerald",
+    "L": "#c:storage_blocks/lapis"
   },
   "result": {
     "id": "palettegadgets:texturiser_gadget",

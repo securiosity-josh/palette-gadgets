@@ -17,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -34,18 +33,14 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 /** Undo, and exchanging over time. The rule behind most of these: undo never creates items or destroys later work. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class UndoGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
     private static final BlockPos ABOVE = CENTER.above();
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoingAnExchangeReturnsEverything(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -64,7 +59,7 @@ public final class UndoGameTests {
     }
 
     /** Backpacks and pocket storage work the same way as this shulker box. Undo has to take the drops back out. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void dropsGoIntoStorageThatHasThem(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -82,7 +77,7 @@ public final class UndoGameTests {
     }
 
     /** Stacked containers share their contents, so filling them would create items. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void dropsStayOutOfOtherStorage(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -102,13 +97,13 @@ public final class UndoGameTests {
     }
 
     private static void assertInBox(GameTestHelper helper, Player player, int slot, Item item, int expected) {
-        int found = player.getInventory().getItem(slot).get(DataComponents.CONTAINER).nonEmptyStream()
+        int found = player.getInventory().getItem(slot).get(DataComponents.CONTAINER).nonEmptyItemCopyStream()
                 .filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
         helper.assertTrue(found == expected, "Expected " + expected + " " + item + " in the box, but found " + found);
     }
 
     /** If the drops have been put away or spent, undo waits for them rather than making free stone. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoNeedsTheDropsBack(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -127,7 +122,7 @@ public final class UndoGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoingABuildRestoresWhatWasThere(GameTestHelper helper) {
         floor(helper, Blocks.DIRT);
         helper.setBlock(ABOVE.east(), Blocks.SHORT_GRASS);
@@ -142,7 +137,7 @@ public final class UndoGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void clicksAreUndoneNewestFirst(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holdingDisc(helper, ABOVE, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -157,7 +152,7 @@ public final class UndoGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoLeavesLaterChangesAlone(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -173,7 +168,7 @@ public final class UndoGameTests {
     }
 
     /** A chest may have been filled, and a slab doubled, since they were placed. Undoing would destroy the rest. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoNeverRemovesChestsOrDoubledSlabs(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player chests = holdingDisc(helper, ABOVE, new ItemStack(Items.CHEST, 9));
@@ -192,7 +187,7 @@ public final class UndoGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoInCreativeGivesNothing(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 1));
@@ -206,18 +201,18 @@ public final class UndoGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void undoRespectsClaims(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
         click(helper, player, CENTER);
         BlockPos claimed = helper.absolutePos(CENTER);
-        Consumer<BlockEvent.BreakEvent> claim = event -> {
+        Consumer<BreakBlockEvent> claim = event -> {
             if (event.getPos().equals(claimed)) {
                 event.setCanceled(true);
             }
         };
-        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, claim);
+        NeoForge.EVENT_BUS.addListener(BreakBlockEvent.class, claim);
         try {
             UndoHistory.undoLast(player);
         } finally {
@@ -230,7 +225,7 @@ public final class UndoGameTests {
     }
 
     /** This and the next few tests let time pass normally, instead of finishing the exchange at once. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void exchangingRipplesOutOverTime(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -249,7 +244,7 @@ public final class UndoGameTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void buildingRipplesOutOverTime(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holdingDisc(helper, ABOVE, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -274,13 +269,13 @@ public final class UndoGameTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void puttingTheToolAwayStopsAnExchange(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = holding(helper, ModItems.TEXTURISER_GADGET.get(), 5, new ItemStack(Items.GOLD_BLOCK, 64));
         startClick(helper, player, CENTER);
         int before = count(helper, 1, Blocks.GOLD_BLOCK);
-        player.getInventory().selected = 5;
+        player.getInventory().setSelectedSlot(5);
         helper.runAfterDelay(Config.exchangeTicks() + 5, () -> {
             assertBlocks(helper, 1, Blocks.GOLD_BLOCK, before);
             // What was done can still be undone.
@@ -309,7 +304,7 @@ public final class UndoGameTests {
     private static Player holdingDisc(GameTestHelper helper, BlockPos center, ItemStack blocks) {
         Player player = holding(helper, ModItems.RING_GADGET.get(), 1, blocks);
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, 2, 0))); // has to be near the ring, but not in it
-        player.moveTo(stand.x, stand.y, stand.z, 0, 0);
+        player.snapTo(stand.x, stand.y, stand.z, 0, 0);
         player.getMainHandItem().set(ModDataComponents.RING, new RingSettings(3, 2, 1, false));
         setCenter(helper, player, center);
         return player;

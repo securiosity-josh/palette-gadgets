@@ -17,7 +17,6 @@ import com.joshuaberry.palettegadgets.registry.ModItems;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -37,16 +36,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 /** Tests for the Texturiser Gadget. Each test uses a 5x5 floor with its middle at CENTER. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ExchangeGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void connectedDoesNotJumpAcrossOtherBlocks(GameTestHelper helper) {
         dividedFloor(helper);
         Player player = exchanger(helper, false, true, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -55,7 +51,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void unconnectedSwapsAllOfTheClickedType(GameTestHelper helper) {
         dividedFloor(helper);
         Player player = exchanger(helper, false, false, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -64,7 +60,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void fuzzySwapsEveryType(GameTestHelper helper) {
         dividedFloor(helper);
         Player player = exchanger(helper, true, true, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -73,7 +69,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void survivalGivesMiningDropsOutsideTheHotbar(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = exchanger(helper, false, true, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -87,7 +83,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void creativeUsesAndGivesNothing(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = exchanger(helper, false, true, new ItemStack(Items.GOLD_BLOCK, 1));
@@ -100,7 +96,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void blocksAlreadyRightAreLeftAlone(GameTestHelper helper) {
         floor(helper, Blocks.GOLD_BLOCK);
         Player player = exchanger(helper, true, false, new ItemStack(Items.GOLD_BLOCK, 64));
@@ -109,7 +105,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void neverSwapsChestsBedrockOrDoors(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         helper.setBlock(CENTER.east(), Blocks.CHEST);
@@ -124,7 +120,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void coveredBlocksAreSkippedAndTorchesStayUp(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         helper.setBlock(CENTER.east().above(), Blocks.IRON_BLOCK);
@@ -138,7 +134,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void stairsKeepTheirDirection(GameTestHelper helper) {
         BlockState old = Blocks.OAK_STAIRS.defaultBlockState()
                 .setValue(StairBlock.FACING, Direction.WEST).setValue(StairBlock.HALF, Half.TOP);
@@ -153,7 +149,7 @@ public final class ExchangeGameTests {
     }
 
     /** One slab must never turn into two. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void doubleSlabsAreNotDuplicated(GameTestHelper helper) {
         helper.setBlock(CENTER, Blocks.OAK_SLAB.defaultBlockState()
                 .setValue(BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE));
@@ -167,12 +163,12 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void claimBlockingBreakingIsRespected(GameTestHelper helper) {
-        checkClaim(helper, BlockEvent.BreakEvent.class);
+        checkClaim(helper, BreakBlockEvent.class);
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void claimBlockingPlacingIsRespected(GameTestHelper helper) {
         checkClaim(helper, BlockEvent.EntityPlaceEvent.class);
     }
@@ -207,7 +203,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void menuSettingsAreApplied(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack tool = ModItems.TEXTURISER_GADGET.toStack();
@@ -222,7 +218,7 @@ public final class ExchangeGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void usesPowerPerBlock(GameTestHelper helper) {
         floor(helper, Blocks.STONE);
         Player player = exchanger(helper, false, true, new ItemStack(Items.GOLD_BLOCK, 64));

@@ -8,20 +8,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.RenderTypeHelper;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 
 /**
  * Animates changed blocks. The new block is already in the world, so this can only draw on top of it.
@@ -58,18 +51,20 @@ public final class SwapAnimation {
         PLAYING.removeIf(playing -> ticks - playing.startTick() >= playing.duration() || Minecraft.getInstance().level == null);
     }
 
-    static void render(RenderLevelStageEvent event) {
+    static void render(SubmitCustomGeometryEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || PLAYING.isEmpty() || level == null) {
+        if (PLAYING.isEmpty() || level == null) {
             return;
         }
         PoseStack pose = event.getPoseStack();
-        Vec3 camera = event.getCamera().getPosition();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
         // The game runs at 20 ticks per second but draws more often, so add how far we are into the current tick.
-        float now = ticks + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float now = ticks + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 
         for (Playing playing : PLAYING) {
+            if (playing.swap().shown().getRenderShape() != RenderShape.MODEL) {
+                continue;
+            }
             float progress = Math.clamp((now - playing.startTick()) / playing.duration(), 0, 1);
             BlockPos pos = playing.swap().pos();
             pose.pushPose();
@@ -81,10 +76,10 @@ public final class SwapAnimation {
             } else {
                 shrink(pose, playing.swap().side().getAxis(), 1 - progress * progress); // starts slowly and speeds up
             }
-            drawBlock(level, pos, playing.swap().shown(), pose, buffers);
+            // Minecraft draws falling sand this way too. It remembers the pose, and draws everything handed in at once later.
+            event.getSubmitNodeCollector().submitMovingBlock(pose, new ShownBlock(level, pos, playing.swap().shown()));
             pose.popPose();
         }
-        buffers.endBatch();
     }
 
     /** Scales around the block's middle: smaller across the clicked side, but always a little thicker than a block. */
@@ -102,18 +97,23 @@ public final class SwapAnimation {
         pose.translate(-0.5, -0.5, -0.5);
     }
 
-    /** Draws a block model with the world's lighting, the way Minecraft draws falling sand. */
-    private static void drawBlock(ClientLevel level, BlockPos pos, BlockState state, PoseStack pose, MultiBufferSource buffers) {
-        if (state.getRenderShape() != RenderShape.MODEL) {
-            return;
+    /** A block with the world's lighting. Unlike with falling sand, the blocks around it count too, so the shadows look right. */
+    private static final class ShownBlock extends MovingBlockRenderState {
+        private final ClientLevel level;
+
+        ShownBlock(ClientLevel level, BlockPos pos, BlockState state) {
+            this.level = level;
+            randomSeedPos = pos;
+            blockPos = pos;
+            blockState = state;
+            biome = level.getBiome(pos);
+            cardinalLighting = level.cardinalLighting();
+            lightEngine = level.getLightEngine();
         }
-        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        BakedModel model = dispatcher.getBlockModel(state);
-        long seed = state.getSeed(pos);
-        for (RenderType type : model.getRenderTypes(state, RandomSource.create(seed), ModelData.EMPTY)) {
-            dispatcher.getModelRenderer().tesselateBlock(level, model, state, pos, pose,
-                    buffers.getBuffer(RenderTypeHelper.getMovingBlockRenderType(type)), false,
-                    RandomSource.create(), seed, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return pos.equals(blockPos) ? blockState : level.getBlockState(pos);
         }
     }
 }

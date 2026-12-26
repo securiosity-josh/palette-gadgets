@@ -2,7 +2,7 @@
   "itemGroup.palettegadgets": "Palette Gadgets",
   "item.palettegadgets.texturiser_gadget": "Texturiser Gadget",
   "block.palettegadgets.coal_generator": "Coal Generator",
-  "key.categories.palettegadgets": "Palette Gadgets",
+  "key.category.palettegadgets.gadgets": "Palette Gadgets",
   "key.palettegadgets.open_settings": "Gadget Settings",
   "tooltip.palettegadgets.power": "%s / %s FE",
   "tooltip.palettegadgets.settings": "Press %s to change settings",

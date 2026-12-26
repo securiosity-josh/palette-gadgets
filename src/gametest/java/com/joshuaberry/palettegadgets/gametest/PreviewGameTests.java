@@ -20,9 +20,8 @@ import com.joshuaberry.palettegadgets.registry.ModItems;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -32,16 +31,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** The preview must show exactly what a click does: the same blocks, facing the same way, in the same places. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class PreviewGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void matchesTheHotbarMix(GameTestHelper helper) {
         for (Clumping clumping : List.of(Clumping.OFF, Clumping.LOW)) {
             check(helper, "plenty, " + clumping, 25, player -> {
@@ -61,7 +56,7 @@ public final class PreviewGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void matchesTheWayBlocksFace(GameTestHelper helper) {
         check(helper, "stairs and logs", 25, player -> {
             hotbar(player, new ItemStack(Items.OAK_STAIRS, 40), new ItemStack(Items.OAK_LOG, 40), new ItemStack(Items.OAK_SLAB, 40));
@@ -70,11 +65,11 @@ public final class PreviewGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void matchesALockedPattern(GameTestHelper helper) {
         LockedPalette palette = new LockedPalette(List.of(
-                new WeightedEntry<>(ResourceLocation.withDefaultNamespace("stone"), 2),
-                new WeightedEntry<>(ResourceLocation.withDefaultNamespace("dirt"), 1)));
+                new WeightedEntry<>(Identifier.withDefaultNamespace("stone"), 2),
+                new WeightedEntry<>(Identifier.withDefaultNamespace("dirt"), 1)));
         check(helper, "refilled from the inventory", 25, player -> {
             hotbar(player, new ItemStack(Items.STONE, 2), new ItemStack(Items.DIRT, 1));
             player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
@@ -92,18 +87,18 @@ public final class PreviewGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void matchesThePickedBlock(GameTestHelper helper) {
         check(helper, "not enough", 9, player -> {
             player.getMainHandItem().set(ModDataComponents.RANDOM, false);
-            player.getMainHandItem().set(ModDataComponents.SELECTED_BLOCK, ResourceLocation.withDefaultNamespace("stone"));
+            player.getMainHandItem().set(ModDataComponents.SELECTED_BLOCK, Identifier.withDefaultNamespace("stone"));
             player.getInventory().setItem(20, new ItemStack(Items.STONE, 9));
         });
         check(helper, "nothing picked", 0, player -> player.getMainHandItem().set(ModDataComponents.RANDOM, false));
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void stopsWhereThePowerDoes(GameTestHelper helper) {
         check(helper, "power for 6", 6, player -> {
             hotbar(player, new ItemStack(Items.STONE, 64), new ItemStack(Items.DIRT, 64));
@@ -113,7 +108,7 @@ public final class PreviewGameTests {
     }
 
     /** Torches can't replace a floor, and glass is already there. Neither is used up, so they must not count. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void leavesOutWhatWontChange(GameTestHelper helper) {
         check(helper, "torches and glass", -1, player -> {
             hotbar(player, new ItemStack(Items.STONE, 6), new ItemStack(Items.TORCH, 6), new ItemStack(Items.GLASS, 6), new ItemStack(Items.DIRT, 2));
@@ -123,7 +118,7 @@ public final class PreviewGameTests {
     }
 
     /** The same until you click, and then a new mix. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void everyClickIsDifferent(GameTestHelper helper) {
         floor(helper);
         ItemStack tool = ModItems.TEXTURISER_GADGET.toStack();
@@ -139,7 +134,7 @@ public final class PreviewGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void matchesARing(GameTestHelper helper) {
         for (boolean locked : List.of(false, true)) {
             floor(helper);
@@ -215,7 +210,7 @@ public final class PreviewGameTests {
     private static Player playerWith(GameTestHelper helper, ItemStack tool) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(CENTER.above()));
-        player.moveTo(stand.x, stand.y, stand.z, 0, 90);
+        player.snapTo(stand.x, stand.y, stand.z, 0, 90);
         GadgetEnergy.set(tool, Config.toolCapacity());
         player.getInventory().setItem(0, tool);
         return player;

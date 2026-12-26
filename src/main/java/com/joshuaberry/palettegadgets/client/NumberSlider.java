@@ -2,9 +2,8 @@ package com.joshuaberry.palettegadgets.client;
 
 import java.util.function.IntConsumer;
 
-import org.lwjgl.glfw.GLFW;
-
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -79,11 +78,11 @@ class NumberSlider extends AbstractSliderButton {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
-            select(number + (keyCode == GLFW.GLFW_KEY_RIGHT ? step : -step));
+    public boolean keyPressed(KeyEvent event) {
+        if (event.isLeft() || event.isRight()) {
+            select(number + (event.isRight() ? step : -step));
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 }

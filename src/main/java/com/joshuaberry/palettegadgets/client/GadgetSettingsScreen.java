@@ -4,8 +4,6 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import org.lwjgl.glfw.GLFW;
-
 import com.joshuaberry.palettegadgets.Config;
 import com.joshuaberry.palettegadgets.area.FadeDirection;
 import com.joshuaberry.palettegadgets.area.Gradient;
@@ -30,19 +28,20 @@ import com.joshuaberry.palettegadgets.placement.StoredBlocks;
 import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import com.mojang.blaze3d.platform.InputConstants;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The menu for changing a held tool's settings. Each change is sent to the server straight away.
@@ -130,7 +129,7 @@ public class GadgetSettingsScreen extends Screen {
                 List.of(false, true), ClientConfig.preview(), on -> look("preview", "", on), ClientConfig::setPreview));
         IconButton undo = addRenderableWidget(new IconButton(right, top + 4 * BUTTON_SPACING, true,
                 Component.translatable("screen.palettegadgets.undo"), "undo", () -> {
-                    PacketDistributor.sendToServer(new UndoPayload());
+                    ClientPacketDistributor.sendToServer(new UndoPayload());
                     onClose(); // so the player can see the result
                 }));
         undo.setTooltip(Tooltip.create(Component.translatable("screen.palettegadgets.undo.tooltip")));
@@ -200,7 +199,7 @@ public class GadgetSettingsScreen extends Screen {
     }
 
     private void editPalette(boolean save) {
-        PacketDistributor.sendToServer(new EditPalettePayload(SavedPalettes.cleanName(paletteName.getValue()), save));
+        ClientPacketDistributor.sendToServer(new EditPalettePayload(SavedPalettes.cleanName(paletteName.getValue()), save));
     }
 
     /** "Palette 1", or the first number that isn't taken. */
@@ -251,7 +250,7 @@ public class GadgetSettingsScreen extends Screen {
 
     private void change(GadgetSettings changed) {
         settings = changed;
-        PacketDistributor.sendToServer(new GadgetSettingsPayload(changed));
+        ClientPacketDistributor.sendToServer(new GadgetSettingsPayload(changed));
         refresh();
     }
 
@@ -306,22 +305,22 @@ public class GadgetSettingsScreen extends Screen {
 
     /** Only darkens the world a little, without the usual blur, so the outline of the shape stays visible. */
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, 0x70000000);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ItemStack tool = tool();
         if (!tool.is(item)) {
             return; // closes on the next tick
         }
-        graphics.drawCenteredString(font, title, centerX, centerY - 96, 0xFFFFFF);
+        graphics.centeredText(font, title, centerX, centerY - 96, 0xFFFFFFFF);
         drawPower(graphics, tool);
         NetworkLinks.Status network = StoredBlocks.network(minecraft.player);
         if (network != NetworkLinks.Status.UNLINKED) {
-            graphics.drawString(font, network.text(), 6, 6, network == NetworkLinks.Status.CONNECTED ? 0x62E07F : 0xFF7070);
+            graphics.text(font, network.text(), 6, 6, network == NetworkLinks.Status.CONNECTED ? 0xFF62E07F : 0xFFFF7070);
         }
         if (gradients) {
             drawGradient(graphics);
@@ -339,7 +338,7 @@ public class GadgetSettingsScreen extends Screen {
     }
 
     /** The ring from above, as big as fits. */
-    private void drawRing(GuiGraphics graphics) {
+    private void drawRing(GuiGraphicsExtractor graphics) {
         Wheel.drawSlice(graphics, centerX, centerY, 0, 1, 0, Wheel.OUTER, 0xC0202228);
         RingShape ring = settings.ring().shape();
         int cell = Math.min(16, (2 * Wheel.OUTER - 10) / ring.diameter());
@@ -381,11 +380,11 @@ public class GadgetSettingsScreen extends Screen {
 
     private List<WeightedEntry<Integer>> colors(String palette, int unset) {
         return saved.find(palette).map(blocks -> blocks.entries().stream()
-                .map(entry -> new WeightedEntry<>(BuiltInRegistries.BLOCK.get(entry.value()).defaultMapColor().col, entry.weight())).toList())
+                .map(entry -> new WeightedEntry<>(BuiltInRegistries.BLOCK.getValue(entry.value()).defaultMapColor().col, entry.weight())).toList())
                 .orElse(List.of(new WeightedEntry<>(unset, 1)));
     }
 
-    private void drawGradient(GuiGraphics graphics) {
+    private void drawGradient(GuiGraphicsExtractor graphics) {
         int cell = 4;
         int radius = EXAMPLE_SIZE / 2;
         for (int x = 0; x < EXAMPLE_SIZE; x++) {
@@ -402,15 +401,15 @@ public class GadgetSettingsScreen extends Screen {
     }
 
     /** The first few blocks of a palette, going left or right from a point. */
-    private void drawPaletteIcons(GuiGraphics graphics, String palette, int x, int direction) {
-        List<WeightedEntry<ResourceLocation>> entries = saved.find(palette).map(LockedPalette::entries).orElse(List.of());
+    private void drawPaletteIcons(GuiGraphicsExtractor graphics, String palette, int x, int direction) {
+        List<WeightedEntry<Identifier>> entries = saved.find(palette).map(LockedPalette::entries).orElse(List.of());
         for (int i = 0; i < Math.min(entries.size(), 5); i++) {
-            graphics.renderItem(icon(entries.get(i).value()), direction < 0 ? x - 17 * (i + 1) : x + 1 + 17 * i, centerY + 75);
+            graphics.item(icon(entries.get(i).value()), direction < 0 ? x - 17 * (i + 1) : x + 1 + 17 * i, centerY + 75);
         }
     }
 
-    private void drawPower(GuiGraphics graphics, ItemStack tool) {
-        graphics.drawCenteredString(font, PaletteGadgetItem.powerText(tool), centerX, centerY - 84, 0xFF7070);
+    private void drawPower(GuiGraphicsExtractor graphics, ItemStack tool) {
+        graphics.centeredText(font, PaletteGadgetItem.powerText(tool), centerX, centerY - 84, 0xFFFF7070);
         int left = centerX - 50;
         int y = centerY - 72;
         graphics.fill(left - 1, y - 1, left + 101, y + 4, 0xFF101114);
@@ -420,87 +419,87 @@ public class GadgetSettingsScreen extends Screen {
     /** What the tool would use right now: the picked block, the locked pattern or the hotbar's mix. */
     private LockedPalette blocksInUse(ItemStack tool) {
         if (!settings.random()) {
-            ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+            Identifier selected = tool.get(ModDataComponents.SELECTED_BLOCK);
             return new LockedPalette(selected == null ? List.of() : List.of(new WeightedEntry<>(selected, 1)));
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
         return locked != null ? locked : LockedPalette.capture(minecraft.player.getInventory());
     }
 
-    private static ItemStack icon(ResourceLocation block) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(block)); // air, so nothing, if its mod was removed
+    private static ItemStack icon(Identifier block) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(block)); // air, so nothing, if its mod was removed
     }
 
     /** Each block's slice is as big as its share. */
-    private void drawMixWheel(GuiGraphics graphics, ItemStack tool, LockedPalette blocks) {
+    private void drawMixWheel(GuiGraphicsExtractor graphics, ItemStack tool, LockedPalette blocks) {
         int total = blocks.entries().stream().mapToInt(WeightedEntry::weight).sum();
         if (total == 0) {
             Wheel.drawSlice(graphics, centerX, centerY, 0, 1, Wheel.INNER + 2, Wheel.OUTER, 0xC0202228);
         }
         double from = 0;
         int index = 0;
-        for (WeightedEntry<ResourceLocation> entry : blocks.entries()) {
+        for (WeightedEntry<Identifier> entry : blocks.entries()) {
             double share = (double) entry.weight() / total;
             double gap = blocks.entries().size() > 1 ? Math.min(0.003, share / 4) : 0;
             Wheel.drawSlice(graphics, centerX, centerY, from + gap, from + share - gap, Wheel.INNER + 2, Wheel.OUTER,
                     index++ % 2 == 0 ? 0xD0383C48 : 0xD0585C68);
             if (share > 0.07) { // otherwise the icon wouldn't fit
                 double middle = blocks.entries().size() > 1 ? from + share / 2 : 0;
-                graphics.renderItem(icon(entry.value()), (int) Math.round(centerX + Wheel.x(middle, Wheel.MIDDLE)) - 8,
+                graphics.item(icon(entry.value()), (int) Math.round(centerX + Wheel.x(middle, Wheel.MIDDLE)) - 8,
                         (int) Math.round(centerY + Wheel.y(middle, Wheel.MIDDLE)) - 8);
             }
             from += share;
         }
         Wheel.drawSlice(graphics, centerX, centerY, 0, 1, 0, Wheel.INNER, 0xE0202228);
-        graphics.pose().pushPose();
-        graphics.pose().translate(centerX - 16, centerY - 16, 0);
-        graphics.pose().scale(2, 2, 1);
-        graphics.renderItem(tool, 0, 0);
-        graphics.pose().popPose();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(centerX - 16, centerY - 16);
+        graphics.pose().scale(2, 2);
+        graphics.item(tool, 0, 0);
+        graphics.pose().popMatrix();
     }
 
     /** A row of the blocks in use, with their shares. */
-    private void drawBlocks(GuiGraphics graphics, LockedPalette blocks, int mouseX, int mouseY) {
+    private void drawBlocks(GuiGraphicsExtractor graphics, LockedPalette blocks, int mouseX, int mouseY) {
         int y = centerY + 96;
-        List<WeightedEntry<ResourceLocation>> entries = blocks.entries();
+        List<WeightedEntry<Identifier>> entries = blocks.entries();
         if (entries.isEmpty()) {
-            graphics.drawCenteredString(font, settings.random()
-                    ? Component.translatable("message.palettegadgets.no_blocks") : item.pickHint(), centerX, y + 4, 0xFFD060);
+            graphics.centeredText(font, settings.random()
+                    ? Component.translatable("message.palettegadgets.no_blocks") : item.pickHint(), centerX, y + 4, 0xFFFFD060);
             return;
         }
         if (!settings.random()) {
-            graphics.renderItem(icon(entries.getFirst().value()), centerX - 8, y);
-            graphics.drawCenteredString(font, LockedPalette.nameOf(entries.getFirst().value()), centerX, y + 17, 0xFFD060);
+            graphics.item(icon(entries.getFirst().value()), centerX - 8, y);
+            graphics.centeredText(font, LockedPalette.nameOf(entries.getFirst().value()), centerX, y + 17, 0xFFFFD060);
             return;
         }
         int total = entries.stream().mapToInt(WeightedEntry::weight).sum();
         int shown = Math.min(entries.size(), MAX_SHOWN_BLOCKS);
         int spacing = 28;
         for (int i = 0; i < shown; i++) {
-            WeightedEntry<ResourceLocation> entry = entries.get(i);
+            WeightedEntry<Identifier> entry = entries.get(i);
             int middle = centerX + (2 * i - shown + 1) * spacing / 2;
-            graphics.renderItem(icon(entry.value()), middle - 8, y);
-            graphics.drawCenteredString(font, Math.round(100.0 * entry.weight() / total) + "%", middle, y + 17, 0xFFD060);
+            graphics.item(icon(entry.value()), middle - 8, y);
+            graphics.centeredText(font, Math.round(100.0 * entry.weight() / total) + "%", middle, y + 17, 0xFFFFD060);
             if (Math.abs(mouseX - middle) <= 8 && mouseY >= y && mouseY < y + 16) {
-                graphics.renderTooltip(font, LockedPalette.nameOf(entry.value()), mouseX, mouseY);
+                graphics.setTooltipForNextFrame(font, LockedPalette.nameOf(entry.value()), mouseX, mouseY);
             }
         }
     }
 
     /** Pressing the settings key again closes the menu. */
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         // If the player changed the key to a single letter, it must still be possible to type that letter in a name.
         boolean typing = gradients && paletteName.isFocused() && PaletteGadgetsClient.OPEN_SETTINGS.getKeyModifier() == KeyModifier.NONE;
-        if (!typing && PaletteGadgetsClient.OPEN_SETTINGS.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode))) {
+        if (!typing && PaletteGadgetsClient.OPEN_SETTINGS.isActiveAndMatches(InputConstants.getKey(event))) {
             onClose();
             return true;
         }
-        if (gradients && paletteName.isFocused() && keyCode == GLFW.GLFW_KEY_ENTER) {
+        if (gradients && paletteName.isFocused() && event.isConfirmation()) {
             editPalette(true);
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     /** Keeps the game running in singleplayer, so changes reach the server while the menu is open. */

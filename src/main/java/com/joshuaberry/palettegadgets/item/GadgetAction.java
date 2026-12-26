@@ -10,7 +10,10 @@ import com.joshuaberry.palettegadgets.placement.BlockPlacer;
 import com.joshuaberry.palettegadgets.undo.Change;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -58,7 +61,11 @@ public enum GadgetAction {
             // Vanilla doesn't send the placement sound to the player who placed the block, since their client normally
             // plays it. Ours doesn't place anything, so send it. Once is enough: 25 at the same time would be loud.
             SoundType sound = level.getBlockState(first).getSoundType(level, first, player);
-            player.playNotifySound(sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound.getPlaceSound()), SoundSource.BLOCKS,
+                        first.getX() + 0.5, first.getY() + 0.5, first.getZ() + 0.5,
+                        (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F, level.getRandom().nextLong()));
+            }
         }
     },
     /** Swaps existing blocks for others. */
@@ -94,7 +101,7 @@ public enum GadgetAction {
             BlockPos first = changes.getFirst().pos();
             SoundType sound = level.getBlockState(first).getSoundType(level, first, player);
             level.playSound(null, first, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
-            player.getCooldowns().addCooldown(tool, COOLDOWN_TICKS);
+            player.getCooldowns().addCooldown(new ItemStack(tool), COOLDOWN_TICKS);
         }
     };
 

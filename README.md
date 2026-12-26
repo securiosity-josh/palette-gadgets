@@ -2,7 +2,8 @@
 
 # Palette Gadgets
 
-Powered gadgets for texturing builds, for Minecraft 1.21.1 on NeoForge. Works with NeoForge 21.1.228 or newer.
+Powered gadgets for texturing builds, for Minecraft 26.1.2 on NeoForge 26.1.2.130 or newer. For Minecraft 1.21.1, see the
+[`1.21.1` branch](https://github.com/securiosity-josh/palette-gadgets/tree/1.21.1).
 
 <img src="docs/images/gradient_wall.jpg" alt="A castle wall with moss climbing up from the ground, made with the Gradient Gadget">
 
@@ -50,7 +51,7 @@ the wheel shows your mix of blocks, on the Ring Gadget the ring from above, and 
 | Pattern | Follows hotbar: the odds shift as stacks run down. Locked: keeps the current mix for the whole build. Only used while Random is on |
 
 The hotbar only matters while you choose a mix. Once the pattern is locked, the blocks can be anywhere in your inventory, or in
-storage you carry, like backpacks and pocket storage, so you can use the hotbar for other things. The gadget takes from
+storage you carry, like shulker boxes, bundles and backpacks, so you can use the hotbar for other things. The gadget takes from
 your main inventory first, then storage, then a linked [ME network](#applied-energistics-2), then the hotbar. If you run out of a block completely, it stops and tells you which.
 A picked block and the Gradient Gadget's palettes work the same way.
 
@@ -170,7 +171,7 @@ AE2 is optional: without it, everything else works the same.
 ### Other mods
 
 Blocks from decoration mods work like any others. Tested with Chipped, Chisel, Rechiseled, XTones, Connected Glass and Macaw's
-mods, and with most of the All the Mods 10 pack. Blocks that store data can't be swapped, which includes FramedBlocks.
+mods, and with most of the All the Mods 10 pack, all on Minecraft 1.21.1. Blocks that store data can't be swapped, which includes FramedBlocks.
 
 ## Coal Generator
 
@@ -190,7 +191,7 @@ tag, and change costs, capacity, range, animation speed and generator output in 
 
 Released under the [MIT license](LICENSE).
 
-Needs Java 21. In IntelliJ, open this folder as a Gradle project. On macOS or Linux, use `./gradlew`.
+Needs Java 25. In IntelliJ, open this folder as a Gradle project. On macOS or Linux, use `./gradlew`.
 
 | Command | What it does |
 | --- | --- |
@@ -200,11 +201,11 @@ Needs Java 21. In IntelliJ, open this folder as a Gradle project. On macOS or Li
 
 Versions are set in `gradle.properties`. `neo_version` is what the mod is built against, and `neo_version_min` is the
 oldest version players can use. Before raising `neo_version`, check that the tests still pass on `neo_version_min`.
-For that, set `neo_version` to it and leave `jei_version` empty, because JEI needs a newer NeoForge.
+For that, set `neo_version` to it, and leave `jei_version` empty if JEI needs a newer NeoForge.
 
 Jars are named `palettegadgets-<Minecraft version>-<mod version>.jar`. The mod version, `mod_version`, only describes the
 mod: the last number goes up for fixes and the middle one for new features. The same features keep the same mod version on
-every Minecraft version. Release tags look like `v1.21.1-0.1.0`.
+every Minecraft version. Release tags look like `v26.1.2-0.4.0`.
 Pushing one makes GitHub build the mod and publish a release with the jar attached.
 
 ### Code layout

@@ -47,6 +47,6 @@ public class TexturiserGadgetItem extends PaletteGadgetItem {
 
     @Override
     protected void onNoTargets(Player player, ItemStack tool) {
-        player.displayClientMessage(Component.translatable("message.palettegadgets.cannot_exchange"), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.cannot_exchange"));
     }
 }

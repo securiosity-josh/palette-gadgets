@@ -18,6 +18,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -32,7 +33,7 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * Client-only entry point. {@code dist = Dist.CLIENT} means a dedicated server never loads this class, so it is the
@@ -40,6 +41,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @Mod(value = PaletteGadgets.MOD_ID, dist = Dist.CLIENT)
 public final class PaletteGadgetsClient {
+    /** The heading above our keys in the controls menu. */
+    private static final KeyMapping.Category KEYS =
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath(PaletteGadgets.MOD_ID, "gadgets"));
     // Alt + a key rather than a single key, because big modpacks already use nearly every single key. Players can change
     // them under Options > Controls. UNIVERSAL rather than IN_GAME, so the same key can also close the menu.
     static final KeyMapping OPEN_SETTINGS = altKey(PaletteGadgetItem.SETTINGS_KEY_NAME, GLFW.GLFW_KEY_V);
@@ -48,11 +52,13 @@ public final class PaletteGadgetsClient {
     public PaletteGadgetsClient(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modEventBus.addListener((RegisterKeyMappingsEvent event) -> {
+            event.registerCategory(KEYS);
             event.register(OPEN_SETTINGS);
             event.register(UNDO);
         });
         modEventBus.addListener((RegisterMenuScreensEvent event) ->
                 event.register(ModBlocks.COAL_GENERATOR_MENU.get(), CoalGeneratorScreen::new));
+        modEventBus.addListener(GhostBlocks::registerPipelines);
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::onScroll);
         NeoForge.EVENT_BUS.addListener(PaletteGadgetsClient::beforeClientTick);
@@ -71,7 +77,7 @@ public final class PaletteGadgetsClient {
 
     private static KeyMapping altKey(String name, int key) {
         return new KeyMapping(name, KeyConflictContext.UNIVERSAL, KeyModifier.ALT,
-                InputConstants.Type.KEYSYM, key, "key.categories.palettegadgets");
+                InputConstants.Type.KEYSYM, key, KEYS);
     }
 
     /** Sneak + scroll changes the clumping. Only fires in the game itself, not in menus. */
@@ -88,10 +94,10 @@ public final class PaletteGadgetsClient {
         Clumping clumping = settings.clumping().step(event.getScrollDeltaY() > 0 ? 1 : -1);
         // Change our own copy too, so scrolling several steps quickly doesn't have to wait for the server's answer.
         tool.set(ModDataComponents.CLUMPING, clumping);
-        PacketDistributor.sendToServer(new GadgetSettingsPayload(settings.withClumping(clumping)));
-        player.displayClientMessage(Component.translatable(settings.random()
+        ClientPacketDistributor.sendToServer(new GadgetSettingsPayload(settings.withClumping(clumping)));
+        player.sendOverlayMessage(Component.translatable(settings.random()
                 ? "tooltip.palettegadgets.clumping"
-                : "message.palettegadgets.clumping.needs_random", clumping.displayName()), true);
+                : "message.palettegadgets.clumping.needs_random", clumping.displayName()));
     }
 
     /**
@@ -106,7 +112,7 @@ public final class PaletteGadgetsClient {
             return;
         }
         while (minecraft.options.keyPickItem.consumeClick()) {
-            PacketDistributor.sendToServer(new PickBlockPayload());
+            ClientPacketDistributor.sendToServer(new PickBlockPayload());
         }
     }
 
@@ -118,7 +124,7 @@ public final class PaletteGadgetsClient {
         SwapAnimation.tick();
         while (UNDO.consumeClick()) {
             if (minecraft.player != null && minecraft.screen == null && !GadgetSettingsPayload.heldTool(minecraft.player).isEmpty()) {
-                PacketDistributor.sendToServer(new UndoPayload());
+                ClientPacketDistributor.sendToServer(new UndoPayload());
             }
         }
         // consumeClick returns true once for each press since the last check.

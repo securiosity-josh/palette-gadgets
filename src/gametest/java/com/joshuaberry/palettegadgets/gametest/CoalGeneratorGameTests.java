@@ -13,10 +13,10 @@ import com.joshuaberry.palettegadgets.registry.ModItems;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,100 +25,120 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class CoalGeneratorGameTests {
     private static final BlockPos POS = new BlockPos(3, 1, 3);
     private static final int FUEL = 0;
     private static final int CHARGE = 1;
 
     /** Chunks save the ids of blocks and block entities, so both have to be recognised for old worlds to keep theirs. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void generatorsFromBeforeTheRenameAreKept(GameTestHelper helper) throws CommandSyntaxException {
         BlockState state = BlockState.CODEC.parse(NbtOps.INSTANCE,
-                TagParser.parseTag("{Name:'builderstools:coal_generator',Properties:{lit:'true'}}")).getOrThrow();
+                TagParser.parseCompoundFully("{Name:'builderstools:coal_generator',Properties:{lit:'true'}}")).getOrThrow();
         helper.assertTrue(state.is(ModBlocks.COAL_GENERATOR.get()) && state.getValue(CoalGeneratorBlock.LIT), "Got " + state);
         BlockEntity loaded = BlockEntity.loadStatic(BlockPos.ZERO, state,
-                TagParser.parseTag("{id:'builderstools:coal_generator'}"), helper.getLevel().registryAccess());
+                TagParser.parseCompoundFully("{id:'builderstools:coal_generator'}"), helper.getLevel().registryAccess());
         helper.assertTrue(loaded instanceof CoalGeneratorBlockEntity, "Got " + loaded);
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void burnsCoalAndChargesATool(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
-        generator.items().insertItem(FUEL, new ItemStack(Items.COAL, 2), false);
-        generator.items().insertItem(CHARGE, ModItems.TEXTURISER_GADGET.toStack(), false);
+        put(helper, generator.items(), FUEL, new ItemStack(Items.COAL, 2));
+        put(helper, generator.items(), CHARGE, ModItems.TEXTURISER_GADGET.toStack());
 
         helper.runAfterDelay(20, () -> {
-            int charged = GadgetEnergy.get(generator.items().getStackInSlot(CHARGE));
+            int charged = GadgetEnergy.get(ItemUtil.getStack(generator.items(), CHARGE));
             // Allow a tick or two either way, depending on when in the tick the test runs.
             helper.assertTrue(Math.abs(charged - 20 * Config.generatorOutput()) <= 2 * Config.generatorOutput(), "Charged " + charged);
-            helper.assertTrue(generator.items().getStackInSlot(FUEL).getCount() == 1, "Should burn one coal at a time");
+            helper.assertTrue(ItemUtil.getStack(generator.items(), FUEL).getCount() == 1, "Should burn one coal at a time");
             helper.assertBlockProperty(POS, CoalGeneratorBlock.LIT, true);
             helper.succeed();
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void savesAndLoads(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
-        generator.items().insertItem(FUEL, new ItemStack(Items.COAL, 5), false);
+        put(helper, generator.items(), FUEL, new ItemStack(Items.COAL, 5));
         helper.runAfterDelay(10, () -> {
             var registries = helper.getLevel().registryAccess();
             var copy = new CoalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
-            copy.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
-            helper.assertTrue(copy.energy().getEnergyStored() > 0
-                    && copy.energy().getEnergyStored() == generator.energy().getEnergyStored(), "Power was not saved");
-            helper.assertTrue(copy.items().getStackInSlot(FUEL).getCount() == 4, "Fuel was not saved");
+            copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, generator.saveWithoutMetadata(registries)));
+            helper.assertTrue(copy.energy().getAmountAsInt() > 0
+                    && copy.energy().getAmountAsInt() == generator.energy().getAmountAsInt(), "Power was not saved");
+            helper.assertTrue(ItemUtil.getStack(copy.items(), FUEL).getCount() == 4, "Fuel was not saved");
             helper.succeed();
         });
     }
 
-    @GameTest(template = "empty")
+    /** From before NeoForge changed how it saves items. */
+    @GameTest
+    public static void loadsGeneratorsFromMinecraft1211(GameTestHelper helper) throws CommandSyntaxException {
+        BlockEntity loaded = BlockEntity.loadStatic(BlockPos.ZERO, ModBlocks.COAL_GENERATOR.get().defaultBlockState(), TagParser.parseCompoundFully(
+                "{id:'palettegadgets:coal_generator',energy:4321,burn_left:7,burn_total:1600,items:{Size:2,Items:["
+                        + "{Slot:0,id:'minecraft:coal',count:5},{Slot:1,id:'palettegadgets:ring_gadget',count:1,components:{'palettegadgets:energy':99}}]}}"),
+                helper.getLevel().registryAccess());
+        var generator = (CoalGeneratorBlockEntity) loaded;
+        helper.assertTrue(generator.energy().getAmountAsInt() == 4321, "Lost the power");
+        helper.assertTrue(ItemStack.matches(ItemUtil.getStack(generator.items(), FUEL), new ItemStack(Items.COAL, 5)), "Lost the fuel");
+        ItemStack tool = ItemUtil.getStack(generator.items(), CHARGE);
+        helper.assertTrue(tool.is(ModItems.RING_GADGET.get()) && GadgetEnergy.get(tool) == 99, "Lost the gadget");
+        helper.succeed();
+    }
+
+    @GameTest
     public static void slotsOnlyTakeWhatBelongs(GameTestHelper helper) {
-        IItemHandler items = place(helper).items();
-        helper.assertTrue(items.isItemValid(FUEL, new ItemStack(Items.CHARCOAL)), "Should take charcoal");
-        helper.assertTrue(items.isItemValid(FUEL, new ItemStack(Items.COAL_BLOCK)), "Should take coal blocks");
-        helper.assertTrue(!items.isItemValid(FUEL, new ItemStack(Items.OAK_PLANKS)), "Should not take planks");
-        helper.assertTrue(items.isItemValid(CHARGE, ModItems.RING_GADGET.toStack()), "Should take tools");
-        helper.assertTrue(!items.isItemValid(CHARGE, new ItemStack(Items.COAL)), "Should not charge coal");
+        ResourceHandler<ItemResource> items = place(helper).items();
+        helper.assertTrue(items.isValid(FUEL, ItemResource.of(new ItemStack(Items.CHARCOAL))), "Should take charcoal");
+        helper.assertTrue(items.isValid(FUEL, ItemResource.of(new ItemStack(Items.COAL_BLOCK))), "Should take coal blocks");
+        helper.assertTrue(!items.isValid(FUEL, ItemResource.of(new ItemStack(Items.OAK_PLANKS))), "Should not take planks");
+        helper.assertTrue(items.isValid(CHARGE, ItemResource.of(ModItems.RING_GADGET.toStack())), "Should take tools");
+        helper.assertTrue(!items.isValid(CHARGE, ItemResource.of(new ItemStack(Items.COAL))), "Should not charge coal");
         helper.succeed();
     }
 
     /** What pipes and cables of other mods see. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void pipesCanAddFuelAndCablesCanTakePower(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
         BlockPos pos = generator.getBlockPos();
-        IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
-        helper.assertTrue(pipe.getSlots() == 1 && pipe.insertItem(0, new ItemStack(Items.COAL, 3), false).isEmpty(), "Fuel not accepted");
-        helper.assertTrue(pipe.extractItem(0, 1, false).isEmpty(), "Pipes must not take fuel out");
+        ResourceHandler<ItemResource> pipe = helper.getLevel().getCapability(Capabilities.Item.BLOCK, pos, Direction.UP);
+        helper.assertTrue(pipe.size() == 1, "Pipes should only see the fuel slot");
+        put(helper, pipe, 0, new ItemStack(Items.COAL, 3));
+        try (Transaction transaction = Transaction.openRoot()) {
+            helper.assertTrue(pipe.extract(ItemResource.of(Items.COAL), 1, transaction) == 0, "Pipes must not take fuel out");
+        }
 
-        IEnergyStorage cable = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.UP);
+        EnergyHandler cable = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, pos, Direction.UP);
         helper.runAfterDelay(5, () -> {
-            helper.assertTrue(cable.extractEnergy(100, false) == 100, "No power to take");
-            helper.assertTrue(cable.receiveEnergy(100, false) == 0, "Should not accept power");
+            try (Transaction transaction = Transaction.openRoot()) {
+                helper.assertTrue(cable.extract(100, transaction) == 100, "No power to take");
+                helper.assertTrue(cable.insert(100, transaction) == 0, "Should not accept power");
+            }
             helper.succeed();
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void breakingItDropsTheContents(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
-        generator.items().insertItem(CHARGE, ModItems.TEXTURISER_GADGET.toStack(), false);
+        put(helper, generator.items(), CHARGE, ModItems.TEXTURISER_GADGET.toStack());
         helper.setBlock(POS, Blocks.AIR);
         helper.assertItemEntityPresent(ModItems.TEXTURISER_GADGET.get(), POS, 2);
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void dropsItselfWhenMined(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
         var drops = Block.getDrops(generator.getBlockState(), helper.getLevel(), generator.getBlockPos(), generator);
@@ -127,7 +147,7 @@ public final class CoalGeneratorGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void shiftClickSortsItemsIntoTheRightSlots(GameTestHelper helper) {
         CoalGeneratorBlockEntity generator = place(helper);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -139,14 +159,18 @@ public final class CoalGeneratorGameTests {
         for (int i = 0; i < 3; i++) {
             menu.quickMoveStack(player, hotbar + i);
         }
-        helper.assertTrue(generator.items().getStackInSlot(FUEL).getCount() == 10, "Coal not moved");
-        helper.assertTrue(generator.items().getStackInSlot(CHARGE).is(ModItems.RING_GADGET.get()), "Tool not moved");
+        helper.assertTrue(ItemUtil.getStack(generator.items(), FUEL).getCount() == 10, "Coal not moved");
+        helper.assertTrue(ItemUtil.getStack(generator.items(), CHARGE).is(ModItems.RING_GADGET.get()), "Tool not moved");
         helper.assertTrue(player.getInventory().getItem(2).getCount() == 10, "Dirt should stay");
         helper.succeed();
     }
 
+    private static void put(GameTestHelper helper, ResourceHandler<ItemResource> items, int slot, ItemStack stack) {
+        helper.assertTrue(ItemUtil.insertItemReturnRemaining(items, slot, stack, false, null).isEmpty(), "Not accepted: " + stack);
+    }
+
     private static CoalGeneratorBlockEntity place(GameTestHelper helper) {
         helper.setBlock(POS, ModBlocks.COAL_GENERATOR.get());
-        return helper.getBlockEntity(POS);
+        return helper.getBlockEntity(POS, CoalGeneratorBlockEntity.class);
     }
 }

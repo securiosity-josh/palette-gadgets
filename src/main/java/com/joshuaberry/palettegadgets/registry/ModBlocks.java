@@ -10,7 +10,6 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -25,7 +24,7 @@ public final class ModBlocks {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, PaletteGadgets.MOD_ID);
 
     public static final DeferredBlock<CoalGeneratorBlock> COAL_GENERATOR = BLOCKS.registerBlock("coal_generator",
-            CoalGeneratorBlock::new, BlockBehaviour.Properties.of()
+            CoalGeneratorBlock::new, properties -> properties
                     .mapColor(MapColor.METAL)
                     .strength(3.5F)
                     .sound(SoundType.METAL)
@@ -33,9 +32,7 @@ public final class ModBlocks {
                     .lightLevel(state -> state.getValue(CoalGeneratorBlock.LIT) ? 13 : 0));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoalGeneratorBlockEntity>> COAL_GENERATOR_ENTITY =
-            BLOCK_ENTITIES.register("coal_generator", () -> BlockEntityType.Builder
-                    .of(CoalGeneratorBlockEntity::new, COAL_GENERATOR.get())
-                    .build(null)); // null: only needed for upgrading worlds from older Minecraft versions
+            BLOCK_ENTITIES.register("coal_generator", () -> new BlockEntityType<>(CoalGeneratorBlockEntity::new, COAL_GENERATOR.get()));
 
     public static final DeferredHolder<MenuType<?>, MenuType<CoalGeneratorMenu>> COAL_GENERATOR_MENU =
             MENUS.register("coal_generator", () -> new MenuType<>(CoalGeneratorMenu::new, FeatureFlags.DEFAULT_FLAGS));

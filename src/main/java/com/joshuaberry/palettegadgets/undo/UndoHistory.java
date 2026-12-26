@@ -81,7 +81,7 @@ public final class UndoHistory {
     /** Reverses the player's last click, as far as possible, and tells them how it went. */
     public static void undoLast(Player player) {
         GadgetRun.stop(player); // if a big exchange is still going, undo what it has done so far
-        player.displayClientMessage(undo(player), true);
+        player.sendOverlayMessage(undo(player));
     }
 
     private static Component undo(Player player) {
@@ -167,7 +167,7 @@ public final class UndoHistory {
     private static ItemStack firstMissing(Player player, List<ItemStack> wanted) {
         for (ItemStack stack : wanted) {
             int needed = wanted.stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
-            int held = player.getInventory().items.stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
+            int held = player.getInventory().getNonEquipmentItems().stream().filter(other -> ItemStack.isSameItemSameComponents(other, stack)).mapToInt(ItemStack::getCount).sum();
             if (held < needed && held + CarriedStorage.extract(player, stack, needed - held, true) < needed) {
                 return stack;
             }
@@ -184,7 +184,7 @@ public final class UndoHistory {
         for (ItemStack gained : change.gained()) {
             // The hotbar comes last, because taking from it would change the palette.
             int left = gained.getCount();
-            left -= takeFrom(inventory, Inventory.getSelectionSize(), inventory.items.size(), gained, left);
+            left -= takeFrom(inventory, Inventory.getSelectionSize(), inventory.getNonEquipmentItems().size(), gained, left);
             left -= CarriedStorage.extract(player, gained, left, false);
             takeFrom(inventory, 0, Inventory.getSelectionSize(), gained, left);
         }
@@ -198,7 +198,7 @@ public final class UndoHistory {
     private static int takeFrom(Inventory inventory, int firstSlot, int endSlot, ItemStack wanted, int amount) {
         int left = amount;
         for (int slot = firstSlot; slot < endSlot && left > 0; slot++) {
-            ItemStack held = inventory.items.get(slot);
+            ItemStack held = inventory.getNonEquipmentItems().get(slot);
             if (ItemStack.isSameItemSameComponents(held, wanted)) {
                 int taken = Math.min(left, held.getCount());
                 held.shrink(taken);

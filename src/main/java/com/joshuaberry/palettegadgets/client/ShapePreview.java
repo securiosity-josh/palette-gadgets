@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.joml.Vector3f;
-
 import com.joshuaberry.palettegadgets.area.Gradient;
 import com.joshuaberry.palettegadgets.area.RingShape;
 import com.joshuaberry.palettegadgets.item.AnchoredGadgetItem;
@@ -21,11 +19,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,7 +30,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
@@ -43,10 +37,10 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 final class ShapePreview {
     private static final int TICKS_BETWEEN_COUNTS = 10;
     private static final int MAX_LISTED_BLOCKS = 10;
-    private static final Vector3f CENTER_COLOR = new Vector3f(1, 1, 1);
-    private static final Vector3f START_COLOR = new Vector3f(0.2F, 1, 0.3F);
-    private static final Vector3f END_COLOR = new Vector3f(1, 0.35F, 0.1F);
-    private static final DustParticleOptions CENTER_MARKER = new DustParticleOptions(new Vector3f(1, 0.8F, 0.3F), 1);
+    private static final int CENTER_COLOR = 0xFFFFFFFF;
+    private static final int START_COLOR = 0xFF33FF4D;
+    private static final int END_COLOR = 0xFFFF591A;
+    private static final DustParticleOptions CENTER_MARKER = new DustParticleOptions(0xFFCC4D, 1);
     /** Keeps lines just off the blocks, so they don't flicker against them. */
     private static final float OFFSET = 0.003F;
 
@@ -138,7 +132,7 @@ final class ShapePreview {
     private static void addMarker(LocalPlayer player, BlockPos pos, DustParticleOptions marker) {
         RandomSource random = player.getRandom();
         // "true" shows it from far away too. Only this player sees it.
-        player.level().addParticle(marker, true, pos.getX() + 0.2 + 0.6 * random.nextDouble(),
+        player.level().addParticle(marker, true, true, pos.getX() + 0.2 + 0.6 * random.nextDouble(),
                 pos.getY() + 1.1 + 0.3 * random.nextDouble(), pos.getZ() + 0.2 + 0.6 * random.nextDouble(), 0, 0.02, 0);
     }
 
@@ -160,58 +154,42 @@ final class ShapePreview {
         return found;
     }
 
-    static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || center.isEmpty() && box.isEmpty()) {
+    static void render(RenderLevelStageEvent.AfterTranslucentParticles event) {
+        if (center.isEmpty() && box.isEmpty()) {
             return;
         }
-        Vec3 camera = event.getCamera().getPosition();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        PoseStack pose = event.getPoseStack();
-        pose.pushPose();
-        pose.translate(-camera.x, -camera.y, -camera.z);
-        box.ifPresent(area -> LevelRenderer.renderLineBox(pose, lines, area.inflate(OFFSET),
-                exchange ? 1.0F : 0.3F, exchange ? 0.75F : 1.0F, 0.3F, 0.8F));
-        // Outlines instead of particles, because these blocks are often inside a wall or floor.
-        gradient.ifPresent(fade -> {
-            renderMarker(pose, lines, fade.start(), fade.radial() ? CENTER_COLOR : START_COLOR);
-            if (!fade.radial()) {
-                renderMarker(pose, lines, fade.end(), END_COLOR);
-            }
+        Lines.draw(event, (pose, lines) -> {
+            box.ifPresent(area -> Lines.box(pose.last(), lines, area.inflate(OFFSET), exchange ? Lines.EXCHANGE : Lines.PLACE));
+            // Outlines instead of particles, because these blocks are often inside a wall or floor.
+            gradient.ifPresent(fade -> {
+                renderMarker(pose, lines, fade.start(), fade.radial() ? CENTER_COLOR : START_COLOR);
+                if (!fade.radial()) {
+                    renderMarker(pose, lines, fade.end(), END_COLOR);
+                }
+            });
+            center.ifPresent(pos -> {
+                pose.translate(pos.getX(), pos.getY(), pos.getZ());
+                renderRing(pose.last(), lines);
+            });
         });
-        center.ifPresent(pos -> {
-            pose.translate(pos.getX(), pos.getY(), pos.getZ());
-            renderRing(pose.last(), lines);
-        });
-        pose.popPose();
-        buffers.endBatch(RenderType.lines());
     }
 
-    private static void renderMarker(PoseStack pose, VertexConsumer lines, BlockPos pos, Vector3f color) {
+    private static void renderMarker(PoseStack pose, VertexConsumer lines, BlockPos pos, int color) {
         // Three boxes in each other look like one thick line.
         for (int i = 1; i <= 3; i++) {
-            LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(OFFSET + 0.015 * i), color.x, color.y, color.z, 1);
+            Lines.box(pose.last(), lines, new AABB(pos).inflate(OFFSET + 0.015 * i), color);
         }
     }
 
     private static void renderRing(PoseStack.Pose pose, VertexConsumer lines) {
+        int color = exchange ? Lines.EXCHANGE : Lines.PLACE;
         float bottom = -OFFSET;
         float top = settings.height() + OFFSET;
         for (Edge edge : edges) {
-            line(pose, lines, edge.x1, bottom, edge.z1, edge.x2, bottom, edge.z2);
-            line(pose, lines, edge.x1, top, edge.z1, edge.x2, top, edge.z2);
-            line(pose, lines, edge.x1, bottom, edge.z1, edge.x1, top, edge.z1);
-            line(pose, lines, edge.x2, bottom, edge.z2, edge.x2, top, edge.z2);
-        }
-    }
-
-    /** Lines need their direction as the "normal", because Minecraft uses it to give them a width. */
-    private static void line(PoseStack.Pose pose, VertexConsumer lines, float x1, float y1, float z1, float x2, float y2, float z2) {
-        Vector3f direction = new Vector3f(x2 - x1, y2 - y1, z2 - z1).normalize();
-        for (int end = 0; end < 2; end++) {
-            lines.addVertex(pose, end == 0 ? x1 : x2, end == 0 ? y1 : y2, end == 0 ? z1 : z2)
-                    .setColor(exchange ? 1.0F : 0.3F, exchange ? 0.75F : 1.0F, 0.3F, 0.8F)
-                    .setNormal(pose, direction.x, direction.y, direction.z);
+            Lines.line(pose, lines, edge.x1, bottom, edge.z1, edge.x2, bottom, edge.z2, color);
+            Lines.line(pose, lines, edge.x1, top, edge.z1, edge.x2, top, edge.z2, color);
+            Lines.line(pose, lines, edge.x1, bottom, edge.z1, edge.x1, top, edge.z1, color);
+            Lines.line(pose, lines, edge.x2, bottom, edge.z2, edge.x2, top, edge.z2, color);
         }
     }
 
@@ -225,7 +203,7 @@ final class ShapePreview {
     }
 
     /** Down the left side: each block, how many it takes, and how many the player has if that is too few. */
-    private static void drawNeeds(GuiGraphics graphics, Minecraft minecraft) {
+    private static void drawNeeds(GuiGraphicsExtractor graphics, Minecraft minecraft) {
         if (forecast == null || forecast.needs().isEmpty()) {
             return;
         }
@@ -234,20 +212,20 @@ final class ShapePreview {
         int y = graphics.guiHeight() / 2 - shown * 9;
         for (BlockPlan.Need need : forecast.needs().subList(0, shown)) {
             boolean tooFew = !free && need.held() < need.needed();
-            graphics.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(need.block())), 6, y);
+            graphics.item(new ItemStack(BuiltInRegistries.ITEM.getValue(need.block())), 6, y);
             Component amount = tooFew
                     ? Component.translatable("message.palettegadgets.need_short", need.needed(), need.held())
                     : Component.literal(String.valueOf(need.needed()));
-            graphics.drawString(minecraft.font, amount, 26, y + 4, tooFew ? 0xFF7070 : 0xFFFFFF);
+            graphics.text(minecraft.font, amount, 26, y + 4, tooFew ? 0xFFFF7070 : 0xFFFFFFFF);
             y += 18;
         }
         if (forecast.needs().size() > shown) {
-            graphics.drawString(minecraft.font, Component.translatable("message.palettegadgets.need_more", forecast.needs().size() - shown), 6, y + 2, 0xA0A0A0);
+            graphics.text(minecraft.font, Component.translatable("message.palettegadgets.need_more", forecast.needs().size() - shown), 6, y + 2, 0xFFA0A0A0);
         }
     }
 
     /** The number of blocks, or in red why it won't work. */
-    static void drawText(GuiGraphics graphics, int x, int y) {
+    static void drawText(GuiGraphicsExtractor graphics, int x, int y) {
         if (forecast == null) {
             return;
         }
@@ -255,7 +233,7 @@ final class ShapePreview {
         Component blocks = !exchange ? Component.translatable("message.palettegadgets.blocks.place", count)
                 : forecast.only().map(only -> Component.translatable("message.palettegadgets.blocks.exchange_only", count, only))
                         .orElseGet(() -> Component.translatable("message.palettegadgets.blocks.exchange", count));
-        graphics.drawCenteredString(Minecraft.getInstance().font, forecast.problem().orElse(blocks), x, y,
-                forecast.problem().isPresent() ? 0xFF7070 : forecast.blocks() == 0 ? 0xA0A0A0 : 0x62E07F);
+        graphics.centeredText(Minecraft.getInstance().font, forecast.problem().orElse(blocks), x, y,
+                forecast.problem().isPresent() ? 0xFFFF7070 : forecast.blocks() == 0 ? 0xFFA0A0A0 : 0xFF62E07F);
     }
 }

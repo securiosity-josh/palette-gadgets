@@ -35,10 +35,10 @@ displayName="${mod_name}" #mandatory
 # A URL for the "homepage" for this mod, displayed in the mod UI
 #displayURL="https://change.me.to.your.mods.homepage.example.invalid/" #optional
 
-# A file name (in the root of the mod JAR) containing a logo for display
-logoFile="logo.png"
+# A square picture in the root of the mod JAR, shown in the list of mods
+iconFile="logo.png"
 # Off, because it is pixel art
-logoBlur=false
+iconBlur=false
 
 # A text field displayed in the mod UI
 #credits="" #optional
@@ -92,7 +92,7 @@ Powered gadgets for texturing builds. Swap blocks for a mix from your hotbar, bu
 [[dependencies.${mod_id}]]
     modId="ae2"
     type="optional"
-    versionRange="[19.2,20)"
+    versionRange="[26.1.15-beta,26.2)"
     ordering="NONE"
     side="BOTH"
 

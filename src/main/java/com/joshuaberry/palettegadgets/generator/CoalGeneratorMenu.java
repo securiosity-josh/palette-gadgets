@@ -10,8 +10,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 /**
  * The generator's slots and numbers. One copy runs on the server with the real contents, and one on the client that
@@ -32,16 +31,16 @@ public class CoalGeneratorMenu extends AbstractContainerMenu {
 
     /** Used on the client, which starts with empty stand-ins until the server sends the contents. */
     public CoalGeneratorMenu(int id, Inventory inventory) {
-        this(id, inventory, new GeneratorItems(), new SimpleContainerData(DATA_COUNT), ContainerLevelAccess.NULL);
+        this(id, inventory, new GeneratorItems(() -> inventory.player.level().fuelValues()), new SimpleContainerData(DATA_COUNT), ContainerLevelAccess.NULL);
     }
 
-    CoalGeneratorMenu(int id, Inventory inventory, IItemHandler items, ContainerData data, ContainerLevelAccess access) {
+    CoalGeneratorMenu(int id, Inventory inventory, GeneratorItems items, ContainerData data, ContainerLevelAccess access) {
         super(ModBlocks.COAL_GENERATOR_MENU.get(), id);
         this.data = data;
         this.access = access;
 
-        addSlot(new SlotItemHandler(items, GeneratorItems.FUEL, 44, 44));
-        addSlot(new SlotItemHandler(items, GeneratorItems.CHARGE, 98, 44));
+        addSlot(new ResourceHandlerSlot(items, items::set, GeneratorItems.FUEL, 44, 44));
+        addSlot(new ResourceHandlerSlot(items, items::set, GeneratorItems.CHARGE, 98, 44));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, 9 + row * 9 + column, 8 + column * 18, 84 + row * 18));

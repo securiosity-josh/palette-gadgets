@@ -2,22 +2,22 @@ package com.joshuaberry.palettegadgets.client;
 
 import java.util.Map;
 
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.model.data.ModelData;
 
 /**
  * The world as it would be with the preview's blocks in it. Block models look at their neighbours to leave out hidden sides, and
  * for shadows and connected textures, so without this every ghost would be drawn as if it stood alone.
  */
-record GhostView(Level level, Map<BlockPos, BlockState> ghosts) implements BlockAndTintGetter {
+record GhostView(ClientLevel level, Map<BlockPos, BlockState> ghosts) implements BlockAndTintGetter {
     @Override
     public BlockState getBlockState(BlockPos pos) {
         BlockState ghost = ghosts.get(pos);
@@ -40,9 +40,10 @@ record GhostView(Level level, Map<BlockPos, BlockState> ghosts) implements Block
         return ghosts.containsKey(pos) ? ModelData.EMPTY : level.getModelData(pos);
     }
 
+    /** How bright each side of a block is. */
     @Override
-    public float getShade(Direction direction, boolean shade) {
-        return level.getShade(direction, shade);
+    public CardinalLighting cardinalLighting() {
+        return level.cardinalLighting();
     }
 
     @Override
@@ -61,7 +62,7 @@ record GhostView(Level level, Map<BlockPos, BlockState> ghosts) implements Block
     }
 
     @Override
-    public int getMinBuildHeight() {
-        return level.getMinBuildHeight();
+    public int getMinY() {
+        return level.getMinY();
     }
 }

@@ -17,7 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,10 +33,10 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
+import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
 
 /** Swaps single existing blocks for others on behalf of a player. The checks work on both sides; exchanging is server only. */
 public final class BlockExchanger {
@@ -70,7 +70,7 @@ public final class BlockExchanger {
     /** Whether the side of the block can be seen, i.e. it isn't covered by a solid block. */
     public static boolean isExposed(Level level, BlockPos pos, Direction side) {
         BlockPos neighbour = pos.relative(side);
-        return !level.getBlockState(neighbour).isSolidRender(level, neighbour);
+        return !level.getBlockState(neighbour).isSolidRender();
     }
 
     private static boolean isBuildingBlock(Level level, BlockPos pos, BlockState state) {
@@ -110,11 +110,11 @@ public final class BlockExchanger {
         BlockState newState = after.get();
 
         // Claim mods listen for breaking and placing separately, so ask about both. This is the breaking half.
-        if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, oldState, player)).isCanceled()) {
+        if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, oldState, player)).isCanceled()) {
             return Optional.empty();
         }
         // Work out the drops while the old block is still there.
-        List<ItemStack> drops = player.hasInfiniteMaterials() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
+        List<ItemStack> drops = player.hasInfiniteMaterials() || !level.getGameRules().get(GameRules.BLOCK_DROPS)
                 ? List.of()
                 : Block.getDrops(oldState, level, pos, null, player, new ItemStack(Items.NETHERITE_PICKAXE));
         if (!swap(level, player, clicked.getDirection(), pos, oldState, newState)) {
@@ -138,7 +138,7 @@ public final class BlockExchanger {
         BlockPos pos = change.pos();
         BlockState now = level.getBlockState(pos);
         if (!level.mayInteract(player, pos)
-                || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, now, player)).isCanceled()) {
+                || NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, now, player)).isCanceled()) {
             return false;
         }
         // The neighbours may have changed since, so update connections. This can give air if it lost its support.
@@ -214,9 +214,8 @@ public final class BlockExchanger {
      * start placing cobblestone.
      */
     private static void giveDrop(Player player, ItemStack drop) {
-        var mainInventory = new RangedWrapper(
-                new PlayerMainInvWrapper(player.getInventory()), Inventory.getSelectionSize(), Inventory.INVENTORY_SIZE);
-        ItemStack leftover = ItemHandlerHelper.insertItemStacked(mainInventory, CarriedStorage.insert(player, drop), false);
+        var mainInventory = RangedResourceHandler.of(PlayerInventoryWrapper.of(player), Inventory.getSelectionSize(), Inventory.INVENTORY_SIZE);
+        ItemStack leftover = ItemUtil.insertItemReturnRemaining(mainInventory, CarriedStorage.insert(player, drop), false, null);
         if (!leftover.isEmpty()) {
             player.drop(leftover, false);
         }

@@ -19,7 +19,6 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -34,12 +33,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** The Ring Gadget in a real world. The circle itself is covered by the unit tests. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class RingGadgetGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
     private static final RingSettings RING = new RingSettings(7, 1, 1, false);
@@ -47,7 +42,7 @@ public final class RingGadgetGameTests {
     private static final RingSettings DISC = new RingSettings(3, 2, 1, false);
     private static final int RING_BLOCKS = RING.shape().positions(BlockPos.ZERO, 1).size();
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void buildsAroundTheCenterWhereverYouClick(GameTestHelper helper) {
         helper.setBlock(CENTER, Blocks.GOLD_BLOCK);
         helper.setBlock(0, 5, 0, Blocks.STONE);
@@ -73,7 +68,7 @@ public final class RingGadgetGameTests {
     }
 
     /** Pointing at nothing goes through a different method of the item than clicking a block. */
-    @GameTest(template = "empty", skyAccess = true)
+    @GameTest(skyAccess = true)
     public static void worksWhenPointingAtTheSky(GameTestHelper helper) {
         Player player = holding(helper, RING, new ItemStack(Items.DIRT, 64));
         setCenter(helper, player);
@@ -90,7 +85,7 @@ public final class RingGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void needsEveryBlockBeforeStarting(GameTestHelper helper) {
         Player player = holding(helper, RING, new ItemStack(Items.DIRT, RING_BLOCKS - 1));
         setCenter(helper, player);
@@ -106,7 +101,7 @@ public final class RingGadgetGameTests {
     }
 
     /** With a locked mix, having enough blocks in total isn't enough: there must be enough of each. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void lockedPatternNeedsEnoughOfEachBlock(GameTestHelper helper) {
         Player player = holding(helper, RING, new ItemStack(Items.STONE, 64), new ItemStack(Items.DIRT, 64));
         setCenter(helper, player);
@@ -126,7 +121,7 @@ public final class RingGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void needsThePowerBeforeStarting(GameTestHelper helper) {
         Player player = holding(helper, RING, new ItemStack(Items.DIRT, 64));
         setCenter(helper, player);
@@ -140,7 +135,7 @@ public final class RingGadgetGameTests {
     }
 
     /** Uses the block picked with the pick block key, which on this tool replaces sneak + right-click. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void usesThePickedBlock(GameTestHelper helper) {
         helper.setBlock(CENTER, Blocks.GOLD_BLOCK);
         Player player = holding(helper, RING, new ItemStack(Items.DIRT, 64));
@@ -154,7 +149,7 @@ public final class RingGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void exchangesTheClickedTypeInTheRing(GameTestHelper helper) {
         BlockPos.betweenClosed(0, 1, 0, 6, 1, 6).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
         // Two of the ring's blocks, which split it into a short and a long part.
@@ -186,7 +181,7 @@ public final class RingGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void refusesWithoutAReachableCenter(GameTestHelper helper) {
         helper.setBlock(CENTER, Blocks.STONE);
         Player player = holding(helper, RING, new ItemStack(Items.DIRT, 64));
@@ -195,13 +190,13 @@ public final class RingGadgetGameTests {
         tool.set(ModDataComponents.RING_CENTER, GlobalPos.of(Level.NETHER, helper.absolutePos(CENTER)));
         click(helper, player, CENTER);
         setCenter(helper, player);
-        player.moveTo(player.getX() + Config.toolRange() + RING.diameter(), player.getY(), player.getZ());
+        player.snapTo(player.getX() + Config.toolRange() + RING.diameter(), player.getY(), player.getZ());
         click(helper, player, CENTER);
         assertCount(helper, "placed", 0, positionsOf(helper, Blocks.DIRT).size());
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void replacesGrassButNotSolidBlocks(GameTestHelper helper) {
         helper.setBlock(CENTER, Blocks.SHORT_GRASS);
         helper.setBlock(CENTER.east(), Blocks.GOLD_BLOCK);
@@ -218,7 +213,7 @@ public final class RingGadgetGameTests {
     }
 
     /** Acts like a claim mod protecting one block: that block must be refunded and the rest still placed. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void cancelledPlacementIsRefunded(GameTestHelper helper) {
         Player player = holding(helper, DISC, new ItemStack(Items.STONE, 9));
         setCenter(helper, player);
@@ -240,7 +235,7 @@ public final class RingGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void settingsAndCenterSurviveSaving(GameTestHelper helper) {
         ItemStack tool = ModItems.RING_GADGET.toStack();
         helper.assertTrue(!GadgetSettings.of(tool).connected(), "Connected should start off");
@@ -248,8 +243,7 @@ public final class RingGadgetGameTests {
         RingSettings ring = new RingSettings(31, 4, 12, true);
         PaletteGadgetItem.applySettings(player, tool, GadgetSettings.of(tool).withRing(ring));
         tool.set(ModDataComponents.RING_CENTER, GlobalPos.of(Level.NETHER, new BlockPos(1, -2, 3)));
-        var registries = helper.getLevel().registryAccess();
-        ItemStack loaded = ItemStack.parse(registries, tool.save(registries)).orElse(ItemStack.EMPTY);
+        ItemStack loaded = TestItems.saveAndLoad(helper, tool);
         helper.assertTrue(ItemStack.matches(tool, loaded) && GadgetSettings.of(loaded).ring().equals(ring), "Got " + loaded.getComponents());
         helper.succeed();
     }
@@ -258,7 +252,7 @@ public final class RingGadgetGameTests {
     private static Player holding(GameTestHelper helper, RingSettings ring, ItemStack... blocks) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(CENTER.above()));
-        player.moveTo(stand.x, stand.y, stand.z, 0, 0);
+        player.snapTo(stand.x, stand.y, stand.z, 0, 0);
         ItemStack tool = ModItems.RING_GADGET.toStack();
         GadgetEnergy.set(tool, Config.toolCapacity());
         tool.set(ModDataComponents.RING, ring);

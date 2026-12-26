@@ -17,7 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -29,14 +29,14 @@ import net.minecraft.world.item.ItemStack;
  * <p>Blocks are stored by id rather than as items. If a mod is removed from a modpack, an id that no longer exists
  * still loads, whereas a missing item would make Minecraft fail to load the whole tool.
  */
-public record LockedPalette(List<WeightedEntry<ResourceLocation>> entries) {
-    private static final Codec<WeightedEntry<ResourceLocation>> ENTRY_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ResourceLocation.CODEC.fieldOf("block").forGetter(WeightedEntry::value),
+public record LockedPalette(List<WeightedEntry<Identifier>> entries) {
+    private static final Codec<WeightedEntry<Identifier>> ENTRY_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Identifier.CODEC.fieldOf("block").forGetter(WeightedEntry::value),
             ExtraCodecs.POSITIVE_INT.fieldOf("weight").forGetter(WeightedEntry::weight)
     ).apply(instance, WeightedEntry::new));
 
-    private static final StreamCodec<ByteBuf, WeightedEntry<ResourceLocation>> ENTRY_STREAM_CODEC = StreamCodec.composite(
-            ResourceLocation.STREAM_CODEC, WeightedEntry::value,
+    private static final StreamCodec<ByteBuf, WeightedEntry<Identifier>> ENTRY_STREAM_CODEC = StreamCodec.composite(
+            Identifier.STREAM_CODEC, WeightedEntry::value,
             ByteBufCodecs.VAR_INT, WeightedEntry::weight,
             WeightedEntry::new);
 
@@ -50,17 +50,17 @@ public record LockedPalette(List<WeightedEntry<ResourceLocation>> entries) {
 
     /** Remembers the hotbar's current ratio. Slots with the same block are added together. */
     public static LockedPalette capture(Inventory inventory) {
-        Map<ResourceLocation, Integer> weights = new LinkedHashMap<>();
+        Map<Identifier, Integer> weights = new LinkedHashMap<>();
         for (WeightedEntry<ItemStack> entry : HotbarPalette.read(inventory)) {
             weights.merge(idOf(entry.value()), entry.weight(), Integer::sum);
         }
-        List<WeightedEntry<ResourceLocation>> entries = new ArrayList<>();
+        List<WeightedEntry<Identifier>> entries = new ArrayList<>();
         weights.forEach((id, weight) -> entries.add(new WeightedEntry<>(id, weight)));
         return new LockedPalette(entries);
     }
 
     /** Finds a stack of the given block in the hotbar. */
-    public static Optional<ItemStack> findInHotbar(Inventory inventory, ResourceLocation block) {
+    public static Optional<ItemStack> findInHotbar(Inventory inventory, Identifier block) {
         return HotbarPalette.read(inventory).stream()
                 .map(WeightedEntry::value)
                 .filter(stack -> idOf(stack).equals(block))
@@ -68,14 +68,14 @@ public record LockedPalette(List<WeightedEntry<ResourceLocation>> entries) {
     }
 
     /** The first block of this palette that the player isn't carrying anywhere, or empty if they have them all. */
-    public Optional<ResourceLocation> firstMissing(Player player) {
+    public Optional<Identifier> firstMissing(Player player) {
         return entries.stream()
                 .map(WeightedEntry::value)
                 .filter(block -> !FoundBlock.isAvailable(player, block))
                 .findFirst();
     }
 
-    public Set<ResourceLocation> blocks() {
+    public Set<Identifier> blocks() {
         return entries.stream().map(WeightedEntry::value).collect(Collectors.toSet());
     }
 
@@ -83,20 +83,20 @@ public record LockedPalette(List<WeightedEntry<ResourceLocation>> entries) {
     public List<Component> describe() {
         int total = entries.stream().mapToInt(WeightedEntry::weight).sum();
         List<Component> lines = new ArrayList<>();
-        for (WeightedEntry<ResourceLocation> entry : entries) {
+        for (WeightedEntry<Identifier> entry : entries) {
             long percent = Math.round(100.0 * entry.weight() / total);
             lines.add(Component.translatable("tooltip.palettegadgets.palette_entry", percent, nameOf(entry.value())));
         }
         return lines;
     }
 
-    public static Component nameOf(ResourceLocation block) {
+    public static Component nameOf(Identifier block) {
         return BuiltInRegistries.ITEM.getOptional(block)
-                .map(item -> item.getDescription())
+                .<Component>map(item -> Component.translatable(item.getDescriptionId()))
                 .orElseGet(() -> Component.literal(block.toString())); // its mod was removed
     }
 
-    public static ResourceLocation idOf(ItemStack stack) {
+    public static Identifier idOf(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem());
     }
 }

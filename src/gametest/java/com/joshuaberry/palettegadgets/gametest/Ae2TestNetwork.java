@@ -36,11 +36,11 @@ final class Ae2TestNetwork {
         // It only connects at its back.
         helper.setBlock(ACCESS_POINT, AEBlocks.WIRELESS_ACCESS_POINT.block().defaultBlockState()
                 .setValue(BlockStateProperties.FACING, Direction.UP));
-        ((DriveBlockEntity) helper.getBlockEntity(DRIVE)).getInternalInventory().addItems(AEItems.ITEM_CELL_64K.stack());
+        helper.getBlockEntity(DRIVE, DriveBlockEntity.class).getInternalInventory().addItems(AEItems.ITEM_CELL_64K.stack());
     }
 
     private WirelessAccessPointBlockEntity accessPoint() {
-        return helper.getBlockEntity(ACCESS_POINT);
+        return helper.getBlockEntity(ACCESS_POINT, WirelessAccessPointBlockEntity.class);
     }
 
     /** It takes a few ticks to start. */

@@ -19,7 +19,7 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -150,21 +150,21 @@ public final class GadgetRun {
         return stopped || targets.isEmpty();
     }
 
-    private void explainOutOf(ResourceLocation block) {
-        player.displayClientMessage(NetworkLinks.explain(player,
-                Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(block))), true);
+    private void explainOutOf(Identifier block) {
+        player.sendOverlayMessage(NetworkLinks.explain(player,
+                Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(block))));
     }
 
     /** Tries to change one position. Returns false if the tool can't go on at all. */
     private boolean change(ItemStack tool, BlockPos pos, List<Change> changes) {
         int cost = player.hasInfiniteMaterials() ? 0 : action.energyPerBlock();
         if (GadgetEnergy.get(tool) < cost) {
-            player.displayClientMessage(Component.translatable(GeneratorSwitch.isEnabled()
+            player.sendOverlayMessage(Component.translatable(GeneratorSwitch.isEnabled()
                     ? "message.palettegadgets.no_power"
-                    : "message.palettegadgets.no_power.other_mods"), true);
+                    : "message.palettegadgets.no_power.other_mods"));
             return false;
         }
-        ResourceLocation planned = plan.blocks().get(pos);
+        Identifier planned = plan.blocks().get(pos);
         // Look for the block again each time, because the previous one may have used up a stack.
         Optional<FoundBlock> picked;
         if (planned != null && plan.anywhere()) {

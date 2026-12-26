@@ -5,10 +5,9 @@ import com.joshuaberry.palettegadgets.registry.ModBlocks;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -20,11 +19,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.EnergyStorage;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /** Holds the generator's fuel, power and progress, and does its work each tick. */
 public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvider {
@@ -32,18 +38,24 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     /** Most FE per tick into the charging slot, and into each neighbouring block. */
     private static final int MAX_OUTPUT = 1_000;
 
-    private final GeneratorItems items = new GeneratorItems() {
+    private final GeneratorItems items = new GeneratorItems(() -> getLevel().fuelValues()) {
         @Override
-        protected void onContentsChanged(int slot) {
+        protected void onContentsChanged(int slot, ItemStack before) {
             setChanged(); // tells Minecraft to save this block entity
         }
     };
 
     /** For hoppers and pipes: they can add fuel, but not take it back out or touch the charging slot. */
-    private final IItemHandler fuelInput = new RangedWrapper(items, GeneratorItems.FUEL, GeneratorItems.FUEL + 1) {
+    private final ResourceHandler<ItemResource> fuelInput = new DelegatingResourceHandler<>(
+            RangedResourceHandler.ofSingleIndex(items, GeneratorItems.FUEL)) {
         @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return ItemStack.EMPTY;
+        public int extract(int slot, ItemResource item, int amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public int extract(ItemResource item, int amount, TransactionContext transaction) {
+            return 0;
         }
     };
 
@@ -59,8 +71,8 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
                 case CoalGeneratorMenu.BURN_LEFT -> burnTicksLeft;
                 case CoalGeneratorMenu.BURN_TOTAL -> burnTicksTotal;
                 // Each number is sent as 16 bits, too few for the stored FE, so send it in two halves.
-                case CoalGeneratorMenu.ENERGY_LOW -> energy.getEnergyStored() & 0xFFFF;
-                case CoalGeneratorMenu.ENERGY_HIGH -> energy.getEnergyStored() >>> 16;
+                case CoalGeneratorMenu.ENERGY_LOW -> energy.getAmountAsInt() & 0xFFFF;
+                case CoalGeneratorMenu.ENERGY_HIGH -> energy.getAmountAsInt() >>> 16;
                 default -> 0;
             };
         }
@@ -91,16 +103,16 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
 
     private void burn() {
         int output = Config.generatorOutput();
-        if (CAPACITY - energy.getEnergyStored() < Math.min(output, CAPACITY)) {
+        if (CAPACITY - energy.getAmountAsInt() < Math.min(output, CAPACITY)) {
             return; // full: pause the fire rather than waste fuel
         }
         if (burnTicksLeft == 0) {
-            ItemStack fuel = items.getStackInSlot(GeneratorItems.FUEL);
+            ItemResource fuel = items.getResource(GeneratorItems.FUEL);
             if (fuel.isEmpty()) {
                 return;
             }
-            burnTicksTotal = burnTicksLeft = GeneratorItems.burnTicks(fuel);
-            items.extractItem(GeneratorItems.FUEL, 1, false);
+            burnTicksTotal = burnTicksLeft = items.burnTicks(fuel);
+            items.set(GeneratorItems.FUEL, fuel, items.getAmountAsInt(GeneratorItems.FUEL) - 1);
         }
         if (burnTicksLeft > 0) {
             burnTicksLeft--;
@@ -109,68 +121,72 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void chargeItem() {
-        IEnergyStorage target = items.getStackInSlot(GeneratorItems.CHARGE).getCapability(Capabilities.EnergyStorage.ITEM);
+        // The access lets the item in the slot be replaced by one with more power.
+        EnergyHandler target = ItemAccess.forHandlerIndex(items, GeneratorItems.CHARGE).getCapability(Capabilities.Energy.ITEM);
         if (target != null) {
             sendTo(target);
         }
     }
 
     private void powerNeighbours(Level level, BlockPos pos) {
-        if (energy.getEnergyStored() == 0) {
+        if (energy.getAmountAsInt() == 0) {
             return;
         }
         for (Direction side : Direction.values()) {
-            IEnergyStorage target = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.relative(side), side.getOpposite());
+            EnergyHandler target = level.getCapability(Capabilities.Energy.BLOCK, pos.relative(side), side.getOpposite());
             if (target != null) {
                 sendTo(target);
             }
         }
     }
 
-    private void sendTo(IEnergyStorage target) {
-        int sent = target.receiveEnergy(Math.min(MAX_OUTPUT, energy.getEnergyStored()), false);
-        if (sent > 0) {
-            energy.change(-sent);
-        }
+    private void sendTo(EnergyHandler target) {
+        EnergyHandlerUtil.move(energy, target, MAX_OUTPUT, null);
     }
 
-    void dropContents() {
-        for (int slot = 0; slot < items.getSlots(); slot++) {
-            Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), items.getStackInSlot(slot));
-        }
+    /** Called when the block is removed, but not when only its state changes, such as lighting up. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        items.copyToList().forEach(stack -> Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack));
     }
 
-    public IItemHandler fuelInput() {
+    public ResourceHandler<ItemResource> fuelInput() {
         return fuelInput;
     }
 
     /** All slots, for the menu and tests. */
-    public IItemHandler items() {
+    public ResourceHandler<ItemResource> items() {
         return items;
     }
 
-    public IEnergyStorage energy() {
+    public EnergyHandler energy() {
         return energy;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("items", items.serializeNBT(registries));
-        tag.put("energy", energy.serializeNBT(registries));
-        tag.putInt("burn_left", burnTicksLeft);
-        tag.putInt("burn_total", burnTicksTotal);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        items.serialize(output.child("items"));
+        output.putInt("energy", energy.getAmountAsInt());
+        output.putInt("burn_left", burnTicksLeft);
+        output.putInt("burn_total", burnTicksTotal);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        items.deserializeNBT(registries, tag.getCompound("items"));
-        if (tag.contains("energy")) {
-            energy.deserializeNBT(registries, tag.get("energy"));
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        ValueInput savedItems = input.childOrEmpty("items");
+        items.deserialize(savedItems);
+        // Worlds from Minecraft 1.21.1 have the items in a different format.
+        for (ItemStackWithSlot old : savedItems.listOrEmpty("Items", ItemStackWithSlot.CODEC)) {
+            if (old.isValidInContainer(items.size())) {
+                items.set(old.slot(), ItemResource.of(old.stack()), old.stack().getCount());
+            }
         }
-        burnTicksLeft = tag.getInt("burn_left");
-        burnTicksTotal = tag.getInt("burn_total");
+        energy.set(Math.clamp(input.getIntOr("energy", 0), 0, CAPACITY));
+        burnTicksLeft = input.getIntOr("burn_left", 0);
+        burnTicksTotal = input.getIntOr("burn_total", 0);
     }
 
     @Override
@@ -184,23 +200,18 @@ public class CoalGeneratorBlockEntity extends BlockEntity implements MenuProvide
     }
 
     /** Other blocks can take power out, but not put it in. */
-    private class GeneratorEnergy extends EnergyStorage {
+    private class GeneratorEnergy extends SimpleEnergyHandler {
         GeneratorEnergy() {
             super(CAPACITY, 0, MAX_OUTPUT);
         }
 
         @Override
-        public int extractEnergy(int amount, boolean simulate) {
-            int extracted = super.extractEnergy(amount, simulate);
-            if (extracted > 0 && !simulate) {
-                setChanged();
-            }
-            return extracted;
+        protected void onEnergyChanged(int before) {
+            setChanged();
         }
 
         void change(int amount) {
-            energy = Math.clamp((long) energy + amount, 0, capacity);
-            setChanged();
+            set(Math.clamp((long) energy + amount, 0, capacity));
         }
     }
 }

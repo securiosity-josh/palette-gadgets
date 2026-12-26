@@ -7,15 +7,9 @@
     "QEL"
   ],
   "key": {
-    "Q": {
-      "item": "minecraft:quartz_block"
-    },
-    "E": {
-      "tag": "c:gems/emerald"
-    },
-    "L": {
-      "tag": "c:gems/lapis"
-    }
+    "Q": "minecraft:quartz_block",
+    "E": "#c:gems/emerald",
+    "L": "#c:gems/lapis"
   },
   "result": {
     "id": "palettegadgets:gradient_gadget",

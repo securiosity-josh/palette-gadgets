@@ -9,14 +9,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
  * All the storage a player can reach with a gadget: first the items they carry that store other items, such as backpacks and pocket
  * storage, and then the network the gadget is linked to. Server only.
  *
  * <p>The carried ones are found through a capability, NeoForge's way for mods to offer something without knowing each other: any
- * item that provides {@link Capabilities.ItemHandler#ITEM} can be filled and emptied, whichever mod it is from.
+ * item that provides {@link Capabilities.Item#ITEM} can be filled and emptied, whichever mod it is from.
  */
 public final class CarriedStorage {
     private CarriedStorage() {}
@@ -65,7 +68,7 @@ public final class CarriedStorage {
             ItemStack stack = inventory.getItem(slot);
             // Stacked containers share their contents, so adding one item would add it to every one of them.
             if (stack.getCount() == 1) {
-                IItemHandler contents = stack.getCapability(Capabilities.ItemHandler.ITEM);
+                ResourceHandler<ItemResource> contents = ItemAccess.forPlayerSlot(player, slot).getCapability(Capabilities.Item.ITEM);
                 if (contents != null) {
                     found.add(new Container(contents));
                 }
@@ -75,50 +78,76 @@ public final class CarriedStorage {
         return found;
     }
 
-    /** One carried item that stores others. */
-    private record Container(IItemHandler contents) implements ItemStorage {
+    /**
+     * One carried item that stores others.
+     *
+     * <p>NeoForge moves items in transactions: changes only become final with {@link Transaction#commit}. If a transaction is
+     * closed without that, everything done in it is taken back, which also makes for an easy way to ask what would happen.
+     */
+    private record Container(ResourceHandler<ItemResource> contents) implements ItemStorage {
         @Override
         public ItemStack insert(ItemStack stack) {
-            ItemStack left = stack.copy();
-            for (int slot = 0; slot < contents.getSlots() && !left.isEmpty(); slot++) {
-                if (ItemStack.isSameItemSameComponents(contents.getStackInSlot(slot), left)) {
-                    left = contents.insertItem(slot, left, false);
+            ItemResource resource = ItemResource.of(stack);
+            int left = stack.getCount();
+            try (Transaction transaction = Transaction.openRoot()) {
+                for (int slot = 0; slot < contents.size() && left > 0; slot++) {
+                    if (contents.getResource(slot).equals(resource)) {
+                        left -= contents.insert(slot, resource, left, transaction);
+                    }
                 }
+                transaction.commit();
             }
-            return left;
+            return stack.copyWithCount(left);
         }
 
         @Override
         public int extract(ItemStack wanted, int amount, boolean simulate) {
-            int taken = 0;
-            for (int slot = 0; slot < contents.getSlots() && taken < amount; slot++) {
-                if (ItemStack.isSameItemSameComponents(contents.getStackInSlot(slot), wanted)) {
-                    taken += contents.extractItem(slot, amount - taken, simulate).getCount();
-                }
+            if (wanted.isEmpty() || amount <= 0) {
+                return 0;
             }
-            return taken;
+            try (Transaction transaction = Transaction.openRoot()) {
+                int taken = contents.extract(ItemResource.of(wanted), amount, transaction);
+                if (!simulate) {
+                    transaction.commit();
+                }
+                return taken;
+            }
         }
 
         @Override
         public Optional<FoundBlock> take(Item item) {
-            for (int i = 0; i < contents.getSlots(); i++) {
+            for (int i = 0; i < contents.size(); i++) {
                 int slot = i;
-                if (contents.getStackInSlot(slot).is(item)) {
-                    ItemStack taken = contents.extractItem(slot, 1, false);
-                    if (!taken.isEmpty()) {
-                        return Optional.of(new FoundBlock(taken, unused -> contents.insertItem(slot, unused, false)));
+                ItemResource resource = contents.getResource(slot);
+                if (resource.is(item)) {
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        if (contents.extract(slot, resource, 1, transaction) == 1) {
+                            transaction.commit();
+                            return Optional.of(new FoundBlock(resource.toStack(), unused -> putBack(slot, unused)));
+                        }
                     }
                 }
             }
             return Optional.empty();
         }
 
+        private ItemStack putBack(int slot, ItemStack stack) {
+            try (Transaction transaction = Transaction.openRoot()) {
+                ItemResource resource = ItemResource.of(stack);
+                int added = contents.insert(slot, resource, stack.getCount(), transaction);
+                if (added < stack.getCount()) { // a bundle moves its other items up when one runs out
+                    added += contents.insert(resource, stack.getCount() - added, transaction);
+                }
+                transaction.commit();
+                return stack.copyWithCount(stack.getCount() - added);
+            }
+        }
+
         @Override
         public long count(Item item) {
             long count = 0;
-            for (int slot = 0; slot < contents.getSlots(); slot++) {
-                ItemStack stack = contents.getStackInSlot(slot);
-                count += stack.is(item) ? stack.getCount() : 0;
+            for (int slot = 0; slot < contents.size(); slot++) {
+                count += contents.getResource(slot).is(item) ? contents.getAmountAsLong(slot) : 0;
             }
             return count;
         }

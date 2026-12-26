@@ -12,9 +12,8 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -25,18 +24,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Picking a block with sneak + right-click, random mode and aiming at fluids. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class PickingGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
     private static final BlockPos ABOVE = CENTER.above();
     private static final BlockPos SAMPLE = new BlockPos(0, 3, 0);
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void pickedBlockIsTheOnlyOneUsed(GameTestHelper helper) {
         floor(helper);
         Player player = holding(helper, 3);
@@ -53,7 +48,7 @@ public final class PickingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void randomSwitchesBackAndRemembersThePickedBlock(GameTestHelper helper) {
         floor(helper);
         Player player = holding(helper, 3);
@@ -78,7 +73,7 @@ public final class PickingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void nothingHappensWithoutAPickedBlock(GameTestHelper helper) {
         floor(helper);
         Player player = holding(helper, 3);
@@ -87,13 +82,13 @@ public final class PickingGameTests {
         click(helper, player, CENTER, Direction.UP);
         assertCount(helper, "dirt", 0, count(helper, Blocks.DIRT));
         // A block whose mod was removed must not crash either.
-        player.getMainHandItem().set(ModDataComponents.SELECTED_BLOCK, ResourceLocation.fromNamespaceAndPath("removed_mod", "marble"));
+        player.getMainHandItem().set(ModDataComponents.SELECTED_BLOCK, Identifier.fromNamespaceAndPath("removed_mod", "marble"));
         click(helper, player, CENTER, Direction.UP);
         assertCount(helper, "dirt", 0, count(helper, Blocks.DIRT));
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void creativeNeedsNoItemsForThePickedBlock(GameTestHelper helper) {
         floor(helper);
         Player player = holding(helper, 3);
@@ -106,14 +101,14 @@ public final class PickingGameTests {
     }
 
     /** A stone basin with water two blocks deep. Without the setting the gadgets aim at the bottom, with it at the surface. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void fluidsSettingAimsAtTheSurface(GameTestHelper helper) {
         BlockPos.betweenClosed(1, 1, 1, 5, 3, 5).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
         BlockPos.betweenClosed(2, 2, 2, 4, 3, 4).forEach(pos -> helper.setBlock(pos, Blocks.WATER));
         Player player = holding(helper, 3);
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 4, 3)));
-        player.moveTo(stand.x, stand.y, stand.z, 0, 90);
+        player.snapTo(stand.x, stand.y, stand.z, 0, 90);
         for (boolean fluids : new boolean[] {false, true}) {
             player.getMainHandItem().set(ModDataComponents.FLUIDS, fluids);
             // Minecraft reports the bottom as clicked either way.
@@ -128,13 +123,12 @@ public final class PickingGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void newSettingsSurviveSaving(GameTestHelper helper) {
         ItemStack tool = ModItems.TEXTURISER_GADGET.toStack();
         tool.set(ModDataComponents.RANDOM, false);
-        tool.set(ModDataComponents.SELECTED_BLOCK, ResourceLocation.fromNamespaceAndPath("removed_mod", "marble"));
-        var registries = helper.getLevel().registryAccess();
-        ItemStack loaded = ItemStack.parse(registries, tool.save(registries)).orElse(ItemStack.EMPTY);
+        tool.set(ModDataComponents.SELECTED_BLOCK, Identifier.fromNamespaceAndPath("removed_mod", "marble"));
+        ItemStack loaded = TestItems.saveAndLoad(helper, tool);
         helper.assertTrue(ItemStack.matches(tool, loaded), "Got " + loaded);
         helper.succeed();
     }

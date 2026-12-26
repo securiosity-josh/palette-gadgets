@@ -15,7 +15,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -44,10 +44,10 @@ public final class ModDataComponents {
     /** Whether to mix blocks from the hotbar. When off, SELECTED_BLOCK is used instead. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> RANDOM = flag("random");
     /** The block picked with shift + right-click. Kept while random mode is on, so it can be switched back. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> SELECTED_BLOCK =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>> SELECTED_BLOCK =
             COMPONENTS.registerComponentType("selected_block", builder -> builder
-                    .persistent(ResourceLocation.CODEC)
-                    .networkSynchronized(ResourceLocation.STREAM_CODEC));
+                    .persistent(Identifier.CODEC)
+                    .networkSynchronized(Identifier.STREAM_CODEC));
     /** How much a random mix gathers into patches. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Clumping>> CLUMPING =
             COMPONENTS.registerComponentType("clumping", builder -> builder

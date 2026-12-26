@@ -7,6 +7,9 @@ import java.util.function.Function;
 import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -49,19 +52,18 @@ class OptionButton<T> extends IconButton {
     }
 
     @Override
-    protected boolean isValidClickButton(int button) {
-        return button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
+    protected boolean isValidClickButton(MouseButtonInfo button) {
+        return button.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT || button.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
-    /** NeoForge adds this version of onClick, which says which mouse button was used. */
     @Override
-    public void onClick(double mouseX, double mouseY, int button) {
-        step(button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? -1 : 1);
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        step(event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT ? -1 : 1);
     }
 
     /** Called for Enter and Space. */
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         step(1);
     }
 }

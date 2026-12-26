@@ -19,10 +19,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -36,27 +35,22 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Gadgets linked to an ME network. Without AE2 there is nothing to link to, so most of these pass without doing anything.
  * Nothing from AE2 may be used in this class itself, or it couldn't be loaded then.
  */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class NetworkGameTests {
     private static final BlockPos CENTER = new BlockPos(3, 1, 3);
     private static final ItemStack STONE = new ItemStack(Items.STONE);
 
     /** A gadget linked before AE2 was removed, or linked to something that isn't there. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void brokenLinksDoNoHarm(GameTestHelper helper) {
         Player player = playerWith(helper, Items.STONE);
         ItemStack tool = player.getMainHandItem();
         tool.set(ModDataComponents.NETWORK_LINK, GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(BlockPos.ZERO)));
-        var registries = helper.getLevel().registryAccess();
-        helper.assertTrue(ItemStack.matches(tool, ItemStack.parse(registries, tool.save(registries)).orElse(ItemStack.EMPTY)), "Link not saved");
+        helper.assertTrue(ItemStack.matches(tool, TestItems.saveAndLoad(helper, tool)), "Link not saved");
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 5));
         floor(helper, Blocks.GLASS);
         click(helper, player);
@@ -65,7 +59,7 @@ public final class NetworkGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void everyGadgetCanBeLinkedInTheAccessPoint(GameTestHelper helper) {
         withNetwork(helper, (network, player) -> {
             for (var gadget : List.of(ModItems.TEXTURISER_GADGET, ModItems.RING_GADGET, ModItems.GRADIENT_GADGET)) {
@@ -80,7 +74,7 @@ public final class NetworkGameTests {
     }
 
     /** Takes what is in the inventory and carried storage first. Undoing returns blocks without making any. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void takesBlocksFromTheNetworkLast(GameTestHelper helper) {
         withNetwork(helper, (network, player) -> {
             link(network, player);
@@ -89,7 +83,7 @@ public final class NetworkGameTests {
             ItemStack box = new ItemStack(Items.SHULKER_BOX);
             box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(STONE.copyWithCount(6))));
             player.getInventory().setItem(21, box);
-            assertCount(helper, "stone the preview counts", 46, StoredBlocks.count(player, ResourceLocation.withDefaultNamespace("stone")));
+            assertCount(helper, "stone the preview counts", 46, StoredBlocks.count(player, Identifier.withDefaultNamespace("stone")));
 
             floor(helper, Blocks.GLASS);
             click(helper, player);
@@ -100,13 +94,13 @@ public final class NetworkGameTests {
             UndoHistory.undoLast(player);
             assertCount(helper, "blocks left", 0, blocks(helper, Blocks.STONE));
             int loose = player.getInventory().countItem(Items.STONE);
-            int boxed = player.getInventory().getItem(21).get(DataComponents.CONTAINER).nonEmptyStream().mapToInt(ItemStack::getCount).sum();
+            int boxed = player.getInventory().getItem(21).get(DataComponents.CONTAINER).nonEmptyItemCopyStream().mapToInt(ItemStack::getCount).sum();
             assertCount(helper, "stone in total after undo", 50, network.count(STONE) + loose + boxed);
             assertCount(helper, "loose stone after undo", 4, loose);
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void dropsGoIntoTheNetworkIfItHasThem(GameTestHelper helper) {
         withNetwork(helper, (network, player) -> {
             link(network, player);
@@ -133,7 +127,7 @@ public final class NetworkGameTests {
     }
 
     /** Blocks with a custom name are used too, after the plain ones, just like from the inventory. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void usesRenamedBlocks(GameTestHelper helper) {
         withNetwork(helper, (network, player) -> {
             link(network, player);
@@ -149,7 +143,7 @@ public final class NetworkGameTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void needsALinkAndToBeInRange(GameTestHelper helper) {
         withNetwork(helper, (network, player) -> {
             network.add(STONE.copyWithCount(64));
@@ -173,7 +167,7 @@ public final class NetworkGameTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void needsPower(GameTestHelper helper) {
         if (!ModList.get().isLoaded("ae2")) {
             helper.succeed();

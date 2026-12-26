@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -23,7 +23,7 @@ public record FoundBlock(ItemStack stack, UnaryOperator<ItemStack> storage) {
     }
 
     /** Looks in the main inventory, then in storage, and last in the hotbar, so that stays as it is. Server only. */
-    public static Optional<FoundBlock> anywhere(Player player, ResourceLocation block) {
+    public static Optional<FoundBlock> anywhere(Player player, Identifier block) {
         Optional<Item> item = itemOf(block);
         if (item.isEmpty()) {
             return Optional.empty();
@@ -32,19 +32,19 @@ public record FoundBlock(ItemStack stack, UnaryOperator<ItemStack> storage) {
             return Optional.of(inInventory(new ItemStack(item.get())));
         }
         Inventory inventory = player.getInventory();
-        return find(inventory, item.get(), Inventory.getSelectionSize(), inventory.items.size())
+        return find(inventory, item.get(), Inventory.getSelectionSize(), inventory.getNonEquipmentItems().size())
                 .or(() -> CarriedStorage.take(player, item.get()))
                 .or(() -> find(inventory, item.get(), 0, Inventory.getSelectionSize()));
     }
 
     /** Whether {@link #anywhere} would find something. Works on both sides and changes nothing. */
-    public static boolean isAvailable(Player player, ResourceLocation block) {
+    public static boolean isAvailable(Player player, Identifier block) {
         return itemOf(block).isPresent() && (player.hasInfiniteMaterials() || count(player, block) > 0);
     }
 
     /** How many the player has, including in carried storage. Works on both sides. */
-    public static int count(Player player, ResourceLocation block) {
-        return itemOf(block).map(item -> player.getInventory().items.stream()
+    public static int count(Player player, Identifier block) {
+        return itemOf(block).map(item -> player.getInventory().getNonEquipmentItems().stream()
                 .filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum() + StoredBlocks.count(player, block)).orElse(0);
     }
 
@@ -62,14 +62,14 @@ public record FoundBlock(ItemStack stack, UnaryOperator<ItemStack> storage) {
     }
 
     /** Empty if its mod was removed. */
-    private static Optional<Item> itemOf(ResourceLocation block) {
+    private static Optional<Item> itemOf(Identifier block) {
         return BuiltInRegistries.ITEM.getOptional(block).filter(BlockItem.class::isInstance);
     }
 
     private static Optional<FoundBlock> find(Inventory inventory, Item item, int firstSlot, int endSlot) {
         for (int slot = firstSlot; slot < endSlot; slot++) {
-            if (inventory.items.get(slot).is(item)) {
-                return Optional.of(inInventory(inventory.items.get(slot)));
+            if (inventory.getNonEquipmentItems().get(slot).is(item)) {
+                return Optional.of(inInventory(inventory.getNonEquipmentItems().get(slot)));
             }
         }
         return Optional.empty();

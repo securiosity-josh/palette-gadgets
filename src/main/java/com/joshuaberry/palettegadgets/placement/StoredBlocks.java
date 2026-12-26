@@ -10,7 +10,7 @@ import com.joshuaberry.palettegadgets.item.PaletteGadgetItem;
 import com.joshuaberry.palettegadgets.network.StoredBlocksPayload;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -31,15 +31,15 @@ public final class StoredBlocks {
 
     private StoredBlocks() {}
 
-    public static int count(Player player, ResourceLocation block) {
-        return player.level().isClientSide
+    public static int count(Player player, Identifier block) {
+        return player.level().isClientSide()
                 ? received.counts().getOrDefault(block, 0)
-                : CarriedStorage.count(player, BuiltInRegistries.ITEM.get(block));
+                : CarriedStorage.count(player, BuiltInRegistries.ITEM.getValue(block));
     }
 
     /** Whether the held gadget can use its network. */
     public static NetworkLinks.Status network(Player player) {
-        return player.level().isClientSide ? received.network() : NetworkLinks.of(player).status();
+        return player.level().isClientSide() ? received.network() : NetworkLinks.of(player).status();
     }
 
     /** Called on the client when the server sends new numbers. */
@@ -53,7 +53,7 @@ public final class StoredBlocks {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            Set<ResourceLocation> usable = new HashSet<>();
+            Set<Identifier> usable = new HashSet<>();
             boolean holding = false;
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack tool = player.getItemInHand(hand);
@@ -65,8 +65,8 @@ public final class StoredBlocks {
             if (!holding) {
                 continue; // nothing is shown, and it will be brought up to date once a gadget is held again
             }
-            Map<ResourceLocation, Integer> counts = new HashMap<>();
-            for (ResourceLocation block : usable) {
+            Map<Identifier, Integer> counts = new HashMap<>();
+            for (Identifier block : usable) {
                 int count = count(player, block);
                 if (count > 0) {
                     counts.put(block, count);

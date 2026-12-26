@@ -1,11 +1,13 @@
 package com.joshuaberry.palettegadgets.item;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import com.joshuaberry.palettegadgets.Config;
@@ -27,17 +29,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -164,18 +165,18 @@ public abstract class PaletteGadgetItem extends Item {
 
     /** Called on both sides when no block is within normal reach. This is what makes the tool work at range. */
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack tool = player.getItemInHand(hand);
         BlockHitResult hit = aim(player, tool);
         // Minecraft checks for adventure mode before useOn, but not before use.
         boolean missed = hit.getType() == HitResult.Type.MISS && (needsTarget() || player.isSecondaryUseActive());
         if (missed || !player.getAbilities().mayBuild) {
-            return InteractionResultHolder.pass(tool);
+            return InteractionResult.PASS;
         }
         if (!(level instanceof ServerLevel serverLevel)) {
-            return InteractionResultHolder.success(tool);
+            return InteractionResult.SUCCESS;
         }
-        return act(serverLevel, player, hand, tool, hit) ? InteractionResultHolder.consume(tool) : InteractionResultHolder.fail(tool);
+        return act(serverLevel, player, hand, tool, hit) ? InteractionResult.CONSUME : InteractionResult.FAIL;
     }
 
     private boolean act(ServerLevel level, Player player, InteractionHand hand, ItemStack tool, BlockHitResult clicked) {
@@ -187,7 +188,7 @@ public abstract class PaletteGadgetItem extends Item {
         }
         Optional<Component> problem = findProblem(level, player, tool, clicked);
         if (problem.isPresent()) {
-            player.displayClientMessage(problem.get(), true);
+            player.sendOverlayMessage(problem.get());
             return false;
         }
         BlockHitResult hit = adjustHit(level, player, hand, tool, clicked);
@@ -201,7 +202,7 @@ public abstract class PaletteGadgetItem extends Item {
         BlockPlan plan = plan(player, hand, tool, hit, targets);
         Optional<Component> shortage = findShortage(player, tool, targets, plan);
         if (shortage.isPresent()) {
-            player.displayClientMessage(shortage.get(), true);
+            player.sendOverlayMessage(shortage.get());
             return false;
         }
         return GadgetRun.start(level, player, hand, this, hit, targets, plan);
@@ -230,15 +231,15 @@ public abstract class PaletteGadgetItem extends Item {
     public Map<BlockPos, BlockState> previewBlocks(Player player, InteractionHand hand, ItemStack tool, BlockPlan plan) {
         BlockHitResult hit = adjustHit(player.level(), player, hand, tool, aim(player, tool));
         GadgetAction action = action(tool);
-        Map<ResourceLocation, ItemStack> stacks = new HashMap<>();
+        Map<Identifier, ItemStack> stacks = new HashMap<>();
         Map<BlockPos, BlockState> states = new HashMap<>();
         plan.blocks().forEach((pos, block) -> action.stateAfter(player.level(), player, hand,
                 stacks.computeIfAbsent(block, PaletteGadgetItem::stackOf), hit, pos).ifPresent(state -> states.put(pos, state)));
         return states;
     }
 
-    private static ItemStack stackOf(ResourceLocation block) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(block)); // air if its mod was removed
+    private static ItemStack stackOf(Identifier block) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(block)); // air if its mod was removed
     }
 
     /** Makes the next random mix a different one. */
@@ -251,19 +252,19 @@ public abstract class PaletteGadgetItem extends Item {
         String cleaned = SavedPalettes.cleanName(name);
         LockedPalette palette = LockedPalette.capture(player.getInventory());
         if (cleaned.isEmpty() || palette.entries().isEmpty()) {
-            player.displayClientMessage(Component.translatable(cleaned.isEmpty()
-                    ? "message.palettegadgets.palette.no_name" : "message.palettegadgets.no_blocks"), true);
+            player.sendOverlayMessage(Component.translatable(cleaned.isEmpty()
+                    ? "message.palettegadgets.palette.no_name" : "message.palettegadgets.no_blocks"));
             return;
         }
         Optional<SavedPalettes> saved = tool.getOrDefault(ModDataComponents.SAVED_PALETTES, SavedPalettes.EMPTY).with(cleaned, palette);
         if (saved.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.palettegadgets.palette.full", SavedPalettes.MAX_PALETTES), true);
+            player.sendOverlayMessage(Component.translatable("message.palettegadgets.palette.full", SavedPalettes.MAX_PALETTES));
             return;
         }
         tool.set(ModDataComponents.SAVED_PALETTES, saved.get());
         ((PaletteGadgetItem) tool.getItem()).onPaletteSaved(tool, saved.get(), cleaned);
-        player.displayClientMessage(Component.translatable("message.palettegadgets.palette.saved", cleaned,
-                ComponentUtils.formatList(palette.describe(), Component.literal(", "))), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.palette.saved", cleaned,
+                ComponentUtils.formatList(palette.describe(), Component.literal(", "))));
     }
 
     /** Does nothing if there is no such palette. Server only. */
@@ -293,21 +294,21 @@ public abstract class PaletteGadgetItem extends Item {
 
     /** Makes the clicked block the one to use, and turns random mode off. */
     private static boolean selectBlock(Level level, Player player, ItemStack tool, BlockHitResult hit) {
-        Optional<ResourceLocation> block = SelectedBlock.fromWorld(level, player, hit);
+        Optional<Identifier> block = SelectedBlock.fromWorld(level, player, hit);
         if (block.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.palettegadgets.cannot_select"), true);
+            player.sendOverlayMessage(Component.translatable("message.palettegadgets.cannot_select"));
             return false;
         }
         tool.set(ModDataComponents.SELECTED_BLOCK, block.get());
         tool.set(ModDataComponents.RANDOM, false);
-        player.displayClientMessage(Component.translatable("message.palettegadgets.selected", LockedPalette.nameOf(block.get())), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.selected", LockedPalette.nameOf(block.get())));
         return true;
     }
 
     /** The blocks this tool can take from anywhere the player carries them, instead of only from the hotbar. */
-    public Set<ResourceLocation> blocksFromAnywhere(ItemStack tool) {
+    public Set<Identifier> blocksFromAnywhere(ItemStack tool) {
         if (!GadgetSettings.of(tool).random()) {
-            ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+            Identifier selected = tool.get(ModDataComponents.SELECTED_BLOCK);
             return selected == null ? Set.of() : Set.of(selected);
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
@@ -325,11 +326,11 @@ public abstract class PaletteGadgetItem extends Item {
             return pickRandom(HotbarPalette.read(player.getInventory()), stack -> LockedPalette.idOf(stack).toString(), tool, pos)
                     .map(FoundBlock::inInventory);
         }
-        return pickRandom(locked.entries(), ResourceLocation::toString, tool, pos).flatMap(block -> findPlanned(player, tool, block));
+        return pickRandom(locked.entries(), Identifier::toString, tool, pos).flatMap(block -> findPlanned(player, tool, block));
     }
 
     /** Finds a planned block: in the hotbar, or anywhere if the pattern is locked. */
-    static Optional<FoundBlock> findPlanned(Player player, ItemStack tool, ResourceLocation block) {
+    static Optional<FoundBlock> findPlanned(Player player, ItemStack tool, Identifier block) {
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
         if (locked == null) {
             return LockedPalette.findInHotbar(player.getInventory(), block).map(FoundBlock::inInventory);
@@ -352,17 +353,17 @@ public abstract class PaletteGadgetItem extends Item {
 
     static void explainNoBlock(Player player, ItemStack tool) {
         if (!GadgetSettings.of(tool).random()) {
-            ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
-            player.displayClientMessage(selected == null
+            Identifier selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+            player.sendOverlayMessage(selected == null
                     ? ((PaletteGadgetItem) tool.getItem()).pickHint()
-                    : NetworkLinks.explain(player, Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(selected))), true);
+                    : NetworkLinks.explain(player, Component.translatable("message.palettegadgets.out_of", LockedPalette.nameOf(selected))));
             return;
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
-        Optional<ResourceLocation> missing = locked == null ? Optional.empty() : locked.firstMissing(player);
-        player.displayClientMessage(missing
+        Optional<Identifier> missing = locked == null ? Optional.empty() : locked.firstMissing(player);
+        player.sendOverlayMessage(missing
                 .map(block -> NetworkLinks.explain(player, Component.translatable("message.palettegadgets.missing", LockedPalette.nameOf(block))))
-                .orElseGet(() -> Component.translatable("message.palettegadgets.no_blocks")), true);
+                .orElseGet(() -> Component.translatable("message.palettegadgets.no_blocks")));
     }
 
     /** Applies choices made in the settings menu. Server only. */
@@ -389,20 +390,25 @@ public abstract class PaletteGadgetItem extends Item {
     private static void lockPattern(Player player, ItemStack tool) {
         LockedPalette palette = LockedPalette.capture(player.getInventory());
         if (palette.entries().isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.palettegadgets.no_blocks"), true);
+            player.sendOverlayMessage(Component.translatable("message.palettegadgets.no_blocks"));
             return;
         }
         tool.set(ModDataComponents.LOCKED_PALETTE, palette);
         Component blocks = ComponentUtils.formatList(palette.describe(), Component.literal(", "));
-        player.displayClientMessage(Component.translatable("message.palettegadgets.locked", blocks), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.locked", blocks));
     }
 
     // Only the client shows tooltips, but this method exists on both sides and uses no client-only classes, so it is
     // safe here. Anything from net.minecraft.client must stay out of this class or a dedicated server will crash.
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip(stack).forEach(tooltip);
+    }
+
+    private List<Component> tooltip(ItemStack stack) {
+        List<Component> lines = new ArrayList<>();
         lines.add(powerText(stack).copy().withStyle(ChatFormatting.AQUA));
-        ResourceLocation selected = stack.get(ModDataComponents.SELECTED_BLOCK);
+        Identifier selected = stack.get(ModDataComponents.SELECTED_BLOCK);
         if (selected != null && !GadgetSettings.of(stack).random()) {
             lines.add(Component.translatable("tooltip.palettegadgets.selected", LockedPalette.nameOf(selected)).withStyle(ChatFormatting.GOLD));
         }
@@ -420,6 +426,7 @@ public abstract class PaletteGadgetItem extends Item {
                 .withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("tooltip.palettegadgets.undo", Component.keybind(UNDO_KEY_NAME))
                 .withStyle(ChatFormatting.GRAY));
+        return lines;
     }
 
     public static Component powerText(ItemStack tool) {
@@ -440,7 +447,7 @@ public abstract class PaletteGadgetItem extends Item {
 
     @Override
     public int getBarColor(ItemStack stack) {
-        return Mth.color(0.9F, 0.2F, 0.2F);
+        return 0xE53333;
     }
 
     /** NeoForge: without this, the tool would bob in the player's hand on every use, because its charge changes. */

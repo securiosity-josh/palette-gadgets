@@ -41,7 +41,7 @@ public class RingGadgetItem extends AnchoredGadgetItem {
     protected boolean onSneakClick(ServerLevel level, Player player, ItemStack tool, BlockHitResult hit) {
         BlockPos center = hit.getBlockPos().immutable();
         tool.set(ModDataComponents.RING_CENTER, GlobalPos.of(level.dimension(), center));
-        player.displayClientMessage(Component.translatable("message.palettegadgets.ring.center_set", center.toShortString()), true);
+        player.sendOverlayMessage(Component.translatable("message.palettegadgets.ring.center_set", center.toShortString()));
         return true;
     }
 
@@ -73,9 +73,9 @@ public class RingGadgetItem extends AnchoredGadgetItem {
 
     @Override
     protected void onNoTargets(Player player, ItemStack tool) {
-        player.displayClientMessage(Component.translatable(action(tool) == GadgetAction.EXCHANGE
+        player.sendOverlayMessage(Component.translatable(action(tool) == GadgetAction.EXCHANGE
                 ? nothingToSwap(tool)
-                : "message.palettegadgets.ring.nothing_to_build"), true);
+                : "message.palettegadgets.ring.nothing_to_build"));
     }
 
     @Override

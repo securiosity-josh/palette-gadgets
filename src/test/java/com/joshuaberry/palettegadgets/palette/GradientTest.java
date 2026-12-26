@@ -18,10 +18,15 @@ import com.joshuaberry.palettegadgets.item.GradientSettings;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 /** Checks the whole choice: how far along, which palette, and which block from it. */
 class GradientTest {
+    /** The same as Level.OVERWORLD, but the Level class only loads inside the game. */
+    private static final ResourceKey<Level> OVERWORLD = ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
     private static final List<WeightedEntry<String>> A = List.of(new WeightedEntry<>("a1", 48), new WeightedEntry<>("a2", 16));
     private static final List<WeightedEntry<String>> B = List.of(new WeightedEntry<>("b1", 10), new WeightedEntry<>("b2", 30));
     private static final int STEPS = 20;
@@ -177,7 +182,7 @@ class GradientTest {
         BlockPos second = new BlockPos(0, 5, 20);
         GradientSettings linear = GradientSettings.DEFAULT;
         GradientSettings radial = linear.withDirection(FadeDirection.RADIAL);
-        GradientPoints points = GradientPoints.none(Level.OVERWORLD).withNextCorner(first);
+        GradientPoints points = GradientPoints.none(OVERWORLD).withNextCorner(first);
         assertEquals(Optional.empty(), points.gradient(linear));
 
         points = points.withNextCorner(second);
@@ -188,7 +193,7 @@ class GradientTest {
         assertEquals(new Gradient(false, second, first, 100), set.gradient(linear).orElseThrow());
         assertEquals(new Gradient(true, first, second, 100), set.gradient(radial).orElseThrow()); // second is furthest away
 
-        assertEquals(GradientPoints.none(Level.OVERWORLD).withNextCorner(second), set.withNextCorner(second));
+        assertEquals(GradientPoints.none(OVERWORLD).withNextCorner(second), set.withNextCorner(second));
     }
 
     @Test
@@ -196,8 +201,8 @@ class GradientTest {
         GradientSettings vertical = GradientSettings.DEFAULT.withDirection(FadeDirection.VERTICAL);
         BlockPos topLeft = new BlockPos(0, 20, 7);
         BlockPos bottomRight = new BlockPos(30, 6, 7);
-        for (GradientPoints points : List.of(GradientPoints.none(Level.OVERWORLD).withNextCorner(topLeft).withNextCorner(bottomRight),
-                GradientPoints.none(Level.OVERWORLD).withNextCorner(bottomRight).withNextCorner(topLeft))) {
+        for (GradientPoints points : List.of(GradientPoints.none(OVERWORLD).withNextCorner(topLeft).withNextCorner(bottomRight),
+                GradientPoints.none(OVERWORLD).withNextCorner(bottomRight).withNextCorner(topLeft))) {
             Gradient gradient = points.gradient(vertical).orElseThrow();
             for (int y = 6; y <= 20; y++) {
                 for (int x = 0; x <= 30; x++) {

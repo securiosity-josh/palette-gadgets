@@ -24,7 +24,6 @@ import com.joshuaberry.palettegadgets.undo.UndoHistory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -38,18 +37,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** The Gradient Gadget and saved palettes in a real world. The proportions are covered by the unit tests. */
-@GameTestHolder(PaletteGadgets.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class GradientGadgetGameTests {
     private static final BlockPos CORNER_1 = new BlockPos(0, 1, 0);
     private static final BlockPos CORNER_2 = new BlockPos(6, 1, 6);
     private static final BlockPos END = new BlockPos(6, 1, 0);
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void exchangesAFloorFromOnePaletteToTheOther(GameTestHelper helper) {
         floor(helper);
         Player player = withPalettes(helper);
@@ -82,7 +77,7 @@ public final class GradientGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void placesAVerticalGradient(GameTestHelper helper) {
         helper.setBlock(CORNER_1, Blocks.STONE);
         helper.setBlock(6, 4, 0, Blocks.STONE);
@@ -105,7 +100,7 @@ public final class GradientGadgetGameTests {
     }
 
     /** A new tool must be able to redo an area that is already a mix of blocks, without changing any other setting. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void redoesAFinishedGradient(GameTestHelper helper) {
         floor(helper);
         helper.setBlock(3, 1, 3, Blocks.ANDESITE);
@@ -133,7 +128,7 @@ public final class GradientGadgetGameTests {
     }
 
     /** Clicks opposite corners, so a linear fade would be diagonal here. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void verticalFillsWholeLayers(GameTestHelper helper) {
         BlockPos.betweenClosed(0, 1, 0, 6, 4, 0).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
         Player player = withPalettes(helper);
@@ -156,7 +151,7 @@ public final class GradientGadgetGameTests {
     }
 
     /** What is shown before building has to be exactly what gets used, for every kind of blend. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void forecastMatchesWhatIsBuilt(GameTestHelper helper) {
         floor(helper);
         Player player = withPalettes(helper);
@@ -177,7 +172,7 @@ public final class GradientGadgetGameTests {
                 assertCount(helper, "stone left", 0, count(helper, Blocks.STONE));
                 assertCount(helper, "kinds of blocks", 2, forecast.needs().size());
                 for (BlockPlan.Need need : forecast.needs()) {
-                    assertCount(helper, need + ", " + direction + ", " + clumping, need.needed(), count(helper, BuiltInRegistries.BLOCK.get(need.block())));
+                    assertCount(helper, need + ", " + direction + ", " + clumping, need.needed(), count(helper, BuiltInRegistries.BLOCK.getValue(need.block())));
                 }
                 // Everything is right already, so another click must not waste anything.
                 assertCount(helper, "blocks after", 0, ((AnchoredGadgetItem) tool.getItem()).forecast(player, InteractionHand.MAIN_HAND, tool).blocks());
@@ -187,7 +182,7 @@ public final class GradientGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void refusesUntilEverythingIsSet(GameTestHelper helper) {
         floor(helper);
         Player player = withPalettes(helper);
@@ -214,7 +209,7 @@ public final class GradientGadgetGameTests {
     }
 
     /** With the start and end nearby and the area far away, it has to say that it is about the area. */
-    @GameTest(template = "empty")
+    @GameTest
     public static void saysWhenTheAreaIsFarAway(GameTestHelper helper) {
         floor(helper);
         Player player = withPalettes(helper);
@@ -230,7 +225,7 @@ public final class GradientGadgetGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest
     public static void palettesCanBeSavedOnAnyToolAndSurviveSaving(GameTestHelper helper) {
         for (ItemStack tool : List.of(ModItems.TEXTURISER_GADGET.toStack(), ModItems.GRADIENT_GADGET.toStack())) {
             Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -251,8 +246,7 @@ public final class GradientGadgetGameTests {
         floor(helper);
         sneakClick(helper, player, CORNER_1);
         sneakClick(helper, player, CORNER_2);
-        var registries = helper.getLevel().registryAccess();
-        ItemStack loaded = ItemStack.parse(registries, tool.save(registries)).orElse(ItemStack.EMPTY);
+        ItemStack loaded = TestItems.saveAndLoad(helper, tool);
         helper.assertTrue(ItemStack.matches(tool, loaded), "Got " + loaded.getComponents());
         helper.succeed();
     }
@@ -265,7 +259,7 @@ public final class GradientGadgetGameTests {
     private static Player withPalettes(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         Vec3 stand = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3)));
-        player.moveTo(stand.x, stand.y, stand.z, 0, 0);
+        player.snapTo(stand.x, stand.y, stand.z, 0, 0);
         ItemStack tool = ModItems.GRADIENT_GADGET.toStack();
         GadgetEnergy.set(tool, Config.toolCapacity());
         player.getInventory().setItem(0, tool);

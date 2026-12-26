@@ -12,18 +12,10 @@
     "RIR"
   ],
   "key": {
-    "C": {
-      "tag": "c:ingots/copper"
-    },
-    "I": {
-      "tag": "c:ingots/iron"
-    },
-    "F": {
-      "item": "minecraft:furnace"
-    },
-    "R": {
-      "tag": "c:dusts/redstone"
-    }
+    "C": "#c:ingots/copper",
+    "I": "#c:ingots/iron",
+    "F": "minecraft:furnace",
+    "R": "#c:dusts/redstone"
   },
   "result": {
     "id": "palettegadgets:coal_generator",

@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 public record GradientPoints(ResourceKey<Level> dimension, Optional<BlockPos> corner1, Optional<BlockPos> corner2,
         Optional<BlockPos> start, Optional<BlockPos> end, Optional<BlockPos> center) {
     public static final Codec<GradientPoints> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Level.RESOURCE_KEY_CODEC.fieldOf("dimension").forGetter(GradientPoints::dimension),
+            ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(GradientPoints::dimension),
             BlockPos.CODEC.optionalFieldOf("corner1").forGetter(GradientPoints::corner1),
             BlockPos.CODEC.optionalFieldOf("corner2").forGetter(GradientPoints::corner2),
             BlockPos.CODEC.optionalFieldOf("start").forGetter(GradientPoints::start),

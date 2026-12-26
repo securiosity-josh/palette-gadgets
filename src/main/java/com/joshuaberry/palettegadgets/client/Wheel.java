@@ -1,16 +1,16 @@
 package com.joshuaberry.palettegadgets.client;
 
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 
 /** Draws the slices of the wheel in the settings menu. Angles are parts of a full turn, clockwise from the top. */
 final class Wheel {
@@ -35,23 +35,52 @@ final class Wheel {
         return turn < 0 ? turn + 1 : turn;
     }
 
-    static void drawSlice(GuiGraphics graphics, int centerX, int centerY, double from, double to, double inner, double outer, int color) {
-        graphics.flush(); // GuiGraphics draws some things late; make sure they end up below this
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        Matrix4f pose = graphics.pose().last().pose();
-        // A strip of triangles, zigzagging between the outer and inner edge.
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-        int steps = Math.max(1, (int) Math.ceil((to - from) * 90));
-        for (int i = 0; i <= steps; i++) {
-            double turn = from + (to - from) * i / steps;
-            buffer.addVertex(pose, (float) (centerX + x(turn, outer)), (float) (centerY + y(turn, outer)), 0).setColor(color);
-            buffer.addVertex(pose, (float) (centerX + x(turn, inner)), (float) (centerY + y(turn, inner)), 0).setColor(color);
+    static void drawSlice(GuiGraphicsExtractor graphics, int centerX, int centerY, double from, double to, double inner, double outer, int color) {
+        // Remember the current pose, as menus only collect what to draw here, and draw it later.
+        graphics.submitGuiElementRenderState(new Slice(new Matrix3x2f(graphics.pose()), centerX, centerY, from, to, inner, outer, color));
+    }
+
+    private record Slice(Matrix3x2fc pose, int centerX, int centerY, double from, double to, double inner, double outer, int color)
+            implements GuiElementRenderState {
+        /** Narrow four-sided pieces, each between two points on the outer and two on the inner edge. */
+        @Override
+        public void buildVertices(VertexConsumer vertices) {
+            int steps = Math.max(1, (int) Math.ceil((to - from) * 90));
+            for (int i = 0; i < steps; i++) {
+                double start = from + (to - from) * i / steps;
+                double end = from + (to - from) * (i + 1) / steps;
+                // Always counterclockwise, because Minecraft only draws the front of shapes.
+                vertex(vertices, start, outer);
+                vertex(vertices, start, inner);
+                vertex(vertices, end, inner);
+                vertex(vertices, end, outer);
+            }
         }
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+
+        private void vertex(VertexConsumer vertices, double turn, double radius) {
+            vertices.addVertexWith2DPose(pose, (float) (centerX + x(turn, radius)), (float) (centerY + y(turn, radius))).setColor(color);
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.GUI;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.noTexture();
+        }
+
+        @Override
+        public ScreenRectangle scissorArea() {
+            return null; // nothing is cut off
+        }
+
+        /** Minecraft uses this to find out what overlaps, and so has to be drawn in order. */
+        @Override
+        public ScreenRectangle bounds() {
+            int radius = (int) Math.ceil(outer);
+            return new ScreenRectangle(centerX - radius, centerY - radius, 2 * radius, 2 * radius).transformMaxBounds(pose);
+        }
     }
 }

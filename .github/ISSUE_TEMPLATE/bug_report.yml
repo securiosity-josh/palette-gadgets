@@ -41,14 +41,14 @@ body:
     id: mod-version
     attributes:
       label: Palette Gadgets version
-      placeholder: 0.1.0
+      placeholder: 0.4.0
     validations:
       required: true
   - type: input
     id: neoforge-version
     attributes:
       label: NeoForge version
-      placeholder: 21.1.268
+      placeholder: 26.1.2.130
     validations:
       required: true
   - type: input

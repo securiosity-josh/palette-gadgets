@@ -5,8 +5,9 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.energy.ComponentEnergyStorage;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
 
 /** The FE stored in a tool, kept in a data component on the item. */
 public final class GadgetEnergy {
@@ -18,9 +19,12 @@ public final class GadgetEnergy {
     /**
      * What chargers, including those of other mods, see. It can be filled but not drained (the last argument), so
      * machines and cables can't pull power out of a tool.
+     *
+     * @param tool where the tool is, such as a slot. NeoForge uses this instead of the stack itself, so that it can put a changed
+     *             copy back there
      */
-    public static IEnergyStorage storage(ItemStack tool) {
-        return new ComponentEnergyStorage(tool, ModDataComponents.ENERGY.get(), Config.toolCapacity(), MAX_RECEIVE, 0);
+    public static EnergyHandler storage(ItemAccess tool) {
+        return new ItemAccessEnergyHandler(tool, ModDataComponents.ENERGY.get(), Config.toolCapacity(), MAX_RECEIVE, 0);
     }
 
     public static int get(ItemStack tool) {

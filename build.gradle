@@ -48,22 +48,17 @@ repositories {
 }
 
 base {
-    // Puts the Minecraft version in the file name, as in palettegadgets-1.21.1-0.1.0.jar, so that jars for different
+    // Puts the Minecraft version in the file name, as in palettegadgets-26.1.2-0.4.0.jar, so that jars for different
     // Minecraft versions can be told apart. The version players see in game is just mod_version.
     archivesName = "${mod_id}-${minecraft_version}"
 }
 
-// Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// Mojang ships Java 25 to end users in 26.1, so mods should target Java 25.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
 
     // This line is optional. Access Transformers are automatically detected
     // accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
@@ -92,7 +87,7 @@ neoForge {
         }
 
         data {
-            data()
+            clientData()
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
             // gameDirectory = project.file('run-data')
 

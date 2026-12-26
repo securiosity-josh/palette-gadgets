@@ -12,7 +12,7 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 import com.joshuaberry.palettegadgets.registry.ModItems;
 import com.joshuaberry.palettegadgets.undo.UndoHistory;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -34,8 +34,8 @@ public final class PaletteGadgets {
     public static final String MOD_ID = "palettegadgets";
 
     /** An id from before the mod was renamed. NeoForge can treat these as aliases, so old worlds still load. */
-    public static ResourceLocation oldId(String name) {
-        return ResourceLocation.fromNamespaceAndPath("builderstools", name);
+    public static Identifier oldId(String name) {
+        return Identifier.fromNamespaceAndPath("builderstools", name);
     }
 
     // NeoForge passes in the mod event bus, which carries startup events such as registration. In-game events, such as

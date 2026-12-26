@@ -16,7 +16,7 @@ import com.joshuaberry.palettegadgets.registry.ModDataComponents;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,13 +28,13 @@ import net.minecraft.world.item.ItemStack;
  * @param anywhere whether to keep to this plan and take the blocks from anywhere. If not, the tool goes on with what it has when a
  *                 planned block is gone
  */
-public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere) {
+public record BlockPlan(Map<BlockPos, Identifier> blocks, boolean anywhere) {
     /** How many of a block are needed, and how many the player has. */
-    public record Need(ResourceLocation block, int needed, int held) {}
+    public record Need(Identifier block, int needed, int held) {}
 
     /** Says whether using this block at this position would change anything. If not, it isn't used up. */
     interface Check {
-        boolean wouldChange(BlockPos pos, ResourceLocation block);
+        boolean wouldChange(BlockPos pos, Identifier block);
     }
 
     /** Nothing chosen, because there is nothing to choose from or not enough of it. */
@@ -64,8 +64,8 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
         /** Whether the odds follow the number of blocks left. */
         private final boolean followsStock;
         private final boolean anywhere;
-        private List<WeightedEntry<ResourceLocation>> entries;
-        private final Map<ResourceLocation, Integer> left = new HashMap<>();
+        private List<WeightedEntry<Identifier>> entries;
+        private final Map<Identifier, Integer> left = new HashMap<>();
 
         Planner(Player player, ItemStack tool, boolean stopWhenOut) {
             this.tool = tool;
@@ -73,7 +73,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
             boolean free = player.hasInfiniteMaterials();
             LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);
             if (!random) {
-                ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+                Identifier selected = tool.get(ModDataComponents.SELECTED_BLOCK);
                 entries = selected == null ? List.of() : List.of(new WeightedEntry<>(selected, 1));
             } else {
                 entries = (locked == null ? LockedPalette.capture(player.getInventory()) : locked).entries();
@@ -82,7 +82,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
             this.anywhere = !random || locked != null && !stopWhenOut;
             this.limited = stopWhenOut && !free;
             this.followsStock = mixesHotbar && !free;
-            for (WeightedEntry<ResourceLocation> entry : entries) {
+            for (WeightedEntry<Identifier> entry : entries) {
                 left.put(entry.value(), mixesHotbar ? entry.weight() : FoundBlock.count(player, entry.value()));
             }
             if (stopWhenOut && random && locked != null && locked.firstMissing(player).isPresent()) {
@@ -91,14 +91,14 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
         }
 
         BlockPlan plan(List<BlockPos> targets, int affordable, Check check) {
-            Map<BlockPos, ResourceLocation> blocks = new HashMap<>();
+            Map<BlockPos, Identifier> blocks = new HashMap<>();
             for (BlockPos pos : targets) {
                 // A locked pattern stops as soon as any of its blocks runs out.
                 if (affordable == 0 || limited && !followsStock && entries.stream().anyMatch(entry -> left.get(entry.value()) == 0)) {
                     break;
                 }
-                Optional<ResourceLocation> picked = random
-                        ? PaletteGadgetItem.pickRandom(entries, ResourceLocation::toString, tool, pos)
+                Optional<Identifier> picked = random
+                        ? PaletteGadgetItem.pickRandom(entries, Identifier::toString, tool, pos)
                         : entries.stream().map(WeightedEntry::value).findFirst();
                 if (picked.isEmpty()) {
                     break;
@@ -112,7 +112,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
             return blocks.isEmpty() ? NONE : new BlockPlan(blocks, anywhere);
         }
 
-        private void use(ResourceLocation block) {
+        private void use(Identifier block) {
             left.merge(block, -1, Integer::sum);
             if (followsStock) {
                 entries = entries.stream().map(entry -> entry.value().equals(block)
@@ -155,7 +155,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
 
     /** What this takes, most used first. */
     public List<Need> needs(Player player) {
-        Map<ResourceLocation, Integer> needed = new HashMap<>();
+        Map<Identifier, Integer> needed = new HashMap<>();
         blocks.values().forEach(block -> needed.merge(block, 1, Integer::sum));
         return needed.entrySet().stream()
                 .map(entry -> new Need(entry.getKey(), entry.getValue(), FoundBlock.count(player, entry.getKey())))
@@ -167,7 +167,7 @@ public record BlockPlan(Map<BlockPos, ResourceLocation> blocks, boolean anywhere
     /** How many blocks the tool could use in total. */
     private static int held(Player player, ItemStack tool) {
         if (!GadgetSettings.of(tool).random()) {
-            ResourceLocation selected = tool.get(ModDataComponents.SELECTED_BLOCK);
+            Identifier selected = tool.get(ModDataComponents.SELECTED_BLOCK);
             return selected == null ? 0 : FoundBlock.count(player, selected);
         }
         LockedPalette locked = tool.get(ModDataComponents.LOCKED_PALETTE);

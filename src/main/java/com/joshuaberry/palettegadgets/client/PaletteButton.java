@@ -6,11 +6,13 @@ import java.util.function.Supplier;
 
 import org.lwjgl.glfw.GLFW;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
 /** Chooses one of the saved palettes by name. Left-click goes back, right-click goes forward, like {@link OptionButton}. */
@@ -47,27 +49,27 @@ class PaletteButton extends AbstractButton {
     }
 
     @Override
-    protected boolean isValidClickButton(int button) {
-        return button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
+    protected boolean isValidClickButton(MouseButtonInfo button) {
+        return button.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT || button.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY, int button) {
-        step(button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? -1 : 1);
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        step(event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT ? -1 : 1);
     }
 
     /** Called for Enter and Space. */
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         step(1);
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(getX(), getY(), getX() + width, getY() + height, active && isHoveredOrFocused() ? 0xE0484C58 : 0xC0202228);
-        graphics.renderOutline(getX(), getY(), width, height, 0xFF6A6E78);
+        graphics.outline(getX(), getY(), width, height, 0xFF6A6E78);
         // Scrolls if the name is too long to fit.
-        renderScrollingString(graphics, Minecraft.getInstance().font, 3, active ? 0xFFFFFF : 0x808080);
+        extractScrollingStringOverContents(graphics.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE), getMessage(), 3);
     }
 
     @Override
